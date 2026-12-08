@@ -109,5 +109,32 @@
 			"exports": { "png": true }
 		}
 	],
+	"logotype": {
+		"phrase": "name",
+		"palette": "brand",
+		"gap": 8,
+		"directions": [
+			"left-to-right",
+			"right-to-left",
+			"top-to-bottom",
+			"bottom-to-top"
+		],
+		"cornerThemes": ["square", "rounded", "circle"],
+		"colorThemes": ["black", "white"],
+		"exports": { "png": true },
+		"backgrounds": {
+			"cornerThemes": {
+				"square": ["square"],
+				"rounded": ["square", "rounded"],
+				"circle": ["square", "circle"]
+			},
+			"canvases": {
+				"padded": ["black", "white"],
+				"1x1": ["black", "white"],
+				"16x9": ["black", "white"],
+				"9x16": ["black", "white"]
+			}
+		}
+	},
 	"characters": { "exports": { "png": true } }
 }

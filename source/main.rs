@@ -23,6 +23,7 @@ mod export;
 mod font;
 mod icon;
 mod input;
+mod logotype;
 mod node;
 mod production;
 mod skeleton;
@@ -37,7 +38,8 @@ use theme::Palette;
 /// Folders (relative to `source/`) the generator owns completely: they are
 /// deleted and rebuilt on every run. `text.rs` adds the phrases and the
 /// characters.
-const GENERATED: [&str; 3] = ["icon", "background", "text/separator"];
+const GENERATED: [&str; 4] =
+	["icon", "logotype", "background", "text/separator"];
 
 fn main() {
 	let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -78,19 +80,20 @@ fn main() {
 				)
 			},
 		);
-	match input::find(
+	let icon_input = input::find(
 		&inputs,
 		"icon",
 		Palette::named(&configuration.icon.palette),
-	) {
+	);
+	match &icon_input {
 		Some(icon_input) => {
-			documents.extend(icon::generate(&icon_input, &background_input));
+			documents.extend(icon::generate(icon_input, &background_input));
 		}
-		None => eprintln!("icon: no input, not generated"),
+		None => eprintln!("icon and logotype: no icon input, not generated"),
 	}
 	documents.extend(background::generate(&background_input));
 	let phrases = text::phrases(&inputs);
-	let text = text::generate(&phrases, &background_input);
+	let text = text::generate(&phrases, icon_input.as_ref(), &background_input);
 
 	// The text separator: the input's, or the configured one by default.
 	let separator =

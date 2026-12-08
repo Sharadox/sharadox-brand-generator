@@ -78,7 +78,7 @@ What a run does:
 2. Builds every asset variant as a tree with palette tokens (`{foreground}`,
    `{background}`, `{middleground}`).
 3. **Deletes and rebuilds** the folders it owns: `GENERATED` in `main.rs`
-   (`icon`, `background`, `text/separator`), every configured phrase
+   (`icon`, `logotype`, `background`, `text/separator`), every configured phrase
    (`name`, `description`), the output of every input folder, and every
    character folder (a single character, or `full-stop`). Never hand-edit
    files in them; change the generator, the configuration or the input
@@ -167,6 +167,7 @@ name used must be defined, or the run stops. Sharadox has no
 | `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes) |
 | `background`   | palette, corner themes, color themes, canvases, `exports`                                                            |
 | `phrases`      | per phrase: typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`                   |
+| `logotype`     | optional: phrase, palette, gap, directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`) |
 | `characters`   | `exports` of the characters (their variants follow the phrases)                                                      |
 
 `exports`: `png` (`index.png`; never on light/dark themes), `sizes` (extra
@@ -187,7 +188,10 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   `black`, `white`, `brand`; every background corner theme and canvas.
 - Description: `sans-serif`, `text` weight, `uppercase`, `black`, `white`,
   `middleground`; no backgrounds.
-- Characters: PNG; only what the phrases need.
+- Logotype: the icon + the name, gap 8, `brand`; all 4 directions; `square`,
+  `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
+  the icon (`square` + its own corner theme's), every canvas.
+- Characters: PNG; only what the phrases and the logotype need.
 
 ### Generated so far
 
@@ -231,7 +235,28 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   - The black files matched the human's manual letters and name (numbers
     within 0.00013, the old files' Inkscape rounding noise) before those were
     deleted from `source/old`.
-- Not yet: logotype.
+- **Logotype** (`logotype.rs`, called from `text.rs` for each font and casing
+  of its phrase): the icon (in the corner theme) and the phrase drawn exactly
+  as in their own assets, at
+  `logotype/[<item data>/]<typeface>/<weight>/<casing>/<corner theme>/<color theme>/<palette>/<direction>`.
+  - Layout, gap `g` (8): `left-to-right` = icon, then the phrase at
+    `translate(wi+g 0)`; `right-to-left` = the phrase, then the icon at
+    `translate(wn+g 0)`; both `wi+g+wn` wide, as tall as the taller part (the
+    other centered). `top-to-bottom` = the icon, the phrase at
+    `translate(0 hi+g)`; `bottom-to-top` = the phrase, the icon at
+    `translate(0 32+g)`; both as wide as the wider part (the other centered,
+    e.g. the icon at `(wn−32)/2`), `hi+g+32` tall.
+  - `index`: the phrase's layer style (font trio, fill, stroke); a `g`
+    labeled with the phrase (`name`, translated if needed) holding the
+    phrase's hidden letters and editable text, then the icon element,
+    translated if needed, with the icon's own properties that differ
+    (`fill-rule: evenodd`) on it.
+  - `template`: the phrase's guides in a `g` labeled with the phrase, the
+    icon's guides in a `g` labeled `icon` (each translated like its
+    artwork), then the `border` of the whole logotype.
+  - Checked against the human's manual Sharadox logotypes (all 4
+    directions): same structure, numbers within rounding, before those were
+    deleted from `source/old`.
 - Check: the generated `black` `inkscape.svg` files were byte-identical to the
   human's manual files before those were deleted from `source/old`. Since
   then, on the user's request, `fill-rule: evenodd` sits on the composition
@@ -246,12 +271,12 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 3. Add its settings to `config.rs` and `input/default/index.json` (variants,
    exports, backgrounds), a module like `icon.rs`, and add it to `GENERATED`
    and to `main.rs`.
-4. Check the generated `black` `inkscape.svg` files against the manual ones in
-   `source/old`. They should be byte-identical unless the user asked for a
-   change. Look at a few PNGs.
+4. If the brand has manual versions of it, check the generated `black`
+   `inkscape.svg` files against them. They should match unless the user asked
+   for a change. Look at a few PNGs.
 5. Run twice and compare checksums (deterministic), then run
    `cargo fmt` and `cargo clippy`.
-6. Delete the manual version from `source/old`, update this file, commit.
+6. Delete the manual versions (with the user's OK), update this file, commit.
 
 ## SVG skeleton (`inkscape.svg`)
 
@@ -513,7 +538,7 @@ Guides are drawn twice: a hidden
   - `line/vertical-center`;
   - `shape/{in, out}/{horizontal-rectangle, vertical-rectangle, circle, square}`;
   - `rect` `border`.
-- **Text guides** (manual, still in `source/old`):
+- **Text guides**:
   `line/{horizontal-down, horizontal-center, horizontal-up}`, then `rect`
   `border`.
 - Compositions nest each part's guide tree in a `g` labeled with that part
