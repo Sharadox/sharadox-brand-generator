@@ -23,7 +23,8 @@ choices. Read it too when working on output.
 - Commit messages are one past-tense sentence ending with a period. The commit
   email is `39776725+MicaelPiresCom@users.noreply.github.com`.
 - Sharadox GitHub organization: hands off. Never change org settings, rulesets
-  or other repos. There is no remote yet.
+  or other repos. Remote: `github.com/Sharadox/sharadox-brand-generator`
+  (public); the token is in `artificial-intelligence/credential/`.
 - License: **Sharadox Open Source License 0.1.0**. `LICENCA.md` is the binding
   Portuguese text, `LICENSE.md` is the English translation, and `NOTICE.md`
   holds the notice. Copy the license texts verbatim from
