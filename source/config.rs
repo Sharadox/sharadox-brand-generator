@@ -245,6 +245,10 @@ pub struct LogotypeSettings {
 	pub palette: String,
 	/// The space between the icon and the phrase.
 	pub gap: f64,
+	/// Phrases added to the logotype (`add/<phrase>`, below it), scaled to
+	/// its width, in their own palettes.
+	#[serde(default)]
+	pub add: Vec<String>,
 	/// `left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`.
 	pub directions: Vec<String>,
 	/// The icon's corner themes.
@@ -399,7 +403,12 @@ impl Configuration {
 				.iter()
 				.map(|phrase| phrase.name.as_str())
 				.collect();
-			known("phrase", phrases, std::slice::from_ref(&logotype.phrase));
+			known(
+				"phrase",
+				phrases.clone(),
+				std::slice::from_ref(&logotype.phrase),
+			);
+			known("phrase", phrases, &logotype.add);
 			known(
 				"palette",
 				palettes.clone(),

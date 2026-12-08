@@ -68,7 +68,7 @@ fn character_label(character: char) -> String {
 	}
 }
 
-fn layer_style(
+pub fn layer_style(
 	typeface: Typeface,
 	weight: Weight,
 	palette: Palette,
@@ -87,7 +87,7 @@ fn layer_style(
 
 /// The text guides: the down (baseline), center and up lines, then the
 /// border.
-fn guides(width: f64) -> Vec<Node> {
+pub fn guides(width: f64) -> Vec<Node> {
 	let line = |label: &str, y: f64| {
 		let (x2, y) = (number(width), number(y));
 		Node::new("g").attribute("inkscape:label", label).children([
@@ -268,6 +268,8 @@ pub fn generate(
 	background: &Input,
 ) -> Output {
 	let logotype = config::get().logotype.as_ref().filter(|_| icon.is_some());
+	// The phrases the logotype uses, as drawn at each font and casing.
+	let mut drawn: Vec<crate::logotype::Phrase> = Vec::new();
 	let named_view = &background.named_view;
 	let mut documents = Vec::new();
 	let mut folders: Vec<String> = Vec::new();
@@ -326,9 +328,9 @@ pub fn generate(
 					// The logotype writes the phrase in its own color themes
 					// and palette.
 					let mut written = variants.clone();
-					let logotype = logotype
-						.filter(|logotype| logotype.phrase == settings.name);
-					if let Some(logotype) = logotype {
+					if let Some(logotype) = logotype
+						.filter(|logotype| logotype.phrase == settings.name)
+					{
 						let palette = Palette::named(&logotype.palette);
 						for theme in ColorTheme::list(&logotype.color_themes) {
 							if !written.contains(&(theme, palette)) {
@@ -382,26 +384,20 @@ pub fn generate(
 					let fonts =
 						[typeface.folder(), weight.folder(), casing.folder()]
 							.map(String::from);
-					if let (Some(logotype), Some(icon)) = (logotype, icon) {
+					if logotype.is_some_and(|logotype| {
+						logotype.phrase == settings.name
+							|| logotype.add.contains(&settings.name)
+					}) {
 						let mut folder = phrase.folder[1..].to_vec();
 						folder.extend(fonts.clone());
-						documents.extend(crate::logotype::generate(
-							logotype,
-							&crate::logotype::Phrase {
-								folder,
-								label,
-								width: layout.width,
-								index: index.clone(),
-								template: guides(layout.width),
-								style: layer_style(
-									typeface,
-									weight,
-									Palette::named(&logotype.palette),
-								),
-							},
-							icon,
-							background,
-						));
+						drawn.push(crate::logotype::Phrase {
+							settings,
+							folder,
+							typeface,
+							weight,
+							width: layout.width,
+							index: index.clone(),
+						});
 					}
 					let mut folder = phrase.folder.clone();
 					folder.extend(fonts);
@@ -448,6 +444,11 @@ pub fn generate(
 				);
 			}
 		}
+	}
+	if let (Some(logotype), Some(icon)) = (logotype, icon) {
+		documents.extend(crate::logotype::generate(
+			logotype, &drawn, icon, background,
+		));
 	}
 	folders.extend(character_folders);
 	Output { documents, folders }
