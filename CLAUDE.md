@@ -238,7 +238,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 - **Logotype** (`logotype.rs`, called from `text.rs` for each font and casing
   of its phrase): the icon (in the corner theme) and the phrase drawn exactly
   as in their own assets, at
-  `logotype/[<item data>/]<typeface>/<weight>/<casing>/<corner theme>/<color theme>/<palette>/<direction>`.
+  `logotype/<direction>/[<item data>/]<typeface>/<weight>/<casing>/<corner theme>/<color theme>/<palette>` (the direction first, like any item data; user rule, 2026-12-08).
   - Layout, gap `g` (8): `left-to-right` = icon, then the phrase at
     `translate(wi+g 0)`; `right-to-left` = the phrase, then the icon at
     `translate(wn+g 0)`; both `wi+g+wn` wide, as tall as the taller part (the

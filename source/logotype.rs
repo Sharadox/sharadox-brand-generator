@@ -3,8 +3,9 @@
 //!
 //! Generated folders, for every font and casing of the phrase, configured
 //! corner theme (of the icon), color theme and direction:
-//! - `logotype/[<item data>/]<typeface>/<weight>/<casing>/<corner
-//!   theme>/<color theme>/<palette>/<direction>`;
+//! - `logotype/<direction>/[<item data>/]<typeface>/<weight>/<casing>/
+//!   <corner theme>/<color theme>/<palette>` (the direction is the
+//!   logotype's own item data, so it comes first);
 //! - `…/add/background/[<ratio>/]<corner theme>/<same color
 //!   theme>/<background palette>`, on the configured background corner
 //!   themes and canvases.
@@ -182,13 +183,12 @@ pub fn generate(
 			};
 
 			for theme in ColorTheme::list(&settings.color_themes) {
-				let mut folder = vec!["logotype".to_string()];
+				let mut folder = vec!["logotype".to_string(), name.clone()];
 				folder.extend(phrase.folder.iter().cloned());
 				folder.extend(
 					[corner.folder(), theme.folder(), palette.folder()]
 						.map(String::from),
 				);
-				folder.push(name.clone());
 				result.extend(documents(
 					&folder,
 					theme,
