@@ -261,7 +261,13 @@ pub fn is_character_folder(name: &str) -> bool {
 	name.chars().count() == 1 || name == "full-stop"
 }
 
-pub fn generate(phrases: &[Phrase], background: &Input) -> Output {
+/// `icon` is the icon input, for the logotype (none: no logotype).
+pub fn generate(
+	phrases: &[Phrase],
+	icon: Option<&Input>,
+	background: &Input,
+) -> Output {
+	let logotype = config::get().logotype.as_ref().filter(|_| icon.is_some());
 	let named_view = &background.named_view;
 	let mut documents = Vec::new();
 	let mut folders: Vec<String> = Vec::new();
@@ -317,8 +323,21 @@ pub fn generate(phrases: &[Phrase], background: &Input) -> Output {
 					let text = casing.apply(&phrase.value);
 					let layout = font.layout(&text);
 					let mut letters = Vec::new();
+					// The logotype writes the phrase in its own color themes
+					// and palette.
+					let mut written = variants.clone();
+					let logotype = logotype
+						.filter(|logotype| logotype.phrase == settings.name);
+					if let Some(logotype) = logotype {
+						let palette = Palette::named(&logotype.palette);
+						for theme in ColorTheme::list(&logotype.color_themes) {
+							if !written.contains(&(theme, palette)) {
+								written.push((theme, palette));
+							}
+						}
+					}
 					for glyph in layout.glyphs.iter().rev() {
-						for &(theme, palette) in &variants {
+						for &(theme, palette) in &written {
 							let key = (glyph.character, theme, palette);
 							if !needed.contains(&key) {
 								needed.push(key);
@@ -360,11 +379,32 @@ pub fn generate(phrases: &[Phrase], background: &Input) -> Output {
 							.attribute("inkscape:label", label)
 							.text(text.clone()),
 					];
-					let mut folder = phrase.folder.clone();
-					folder.extend(
+					let fonts =
 						[typeface.folder(), weight.folder(), casing.folder()]
-							.map(String::from),
-					);
+							.map(String::from);
+					if let (Some(logotype), Some(icon)) = (logotype, icon) {
+						let mut folder = phrase.folder[1..].to_vec();
+						folder.extend(fonts.clone());
+						documents.extend(crate::logotype::generate(
+							logotype,
+							&crate::logotype::Phrase {
+								folder,
+								label,
+								width: layout.width,
+								index: index.clone(),
+								template: guides(layout.width),
+								style: layer_style(
+									typeface,
+									weight,
+									Palette::named(&logotype.palette),
+								),
+							},
+							icon,
+							background,
+						));
+					}
+					let mut folder = phrase.folder.clone();
+					folder.extend(fonts);
 					asset(layout.width, index, label).add(
 						&folder,
 						&variants,
