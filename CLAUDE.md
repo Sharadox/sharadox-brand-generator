@@ -1,0 +1,557 @@
+# Sharadox Brand Generator — agent guide
+
+This file is the source of truth for how this project is organized and written.
+Read it fully before touching anything. When something is not covered here,
+look at the code (`source/`). If it is still unclear, ask the user instead of
+inventing; the user prefers being asked before you act when you are unsure.
+
+The generator builds the assets of a brand repository (Sharadox's is
+`~/source/sharadox-brand`). That repository's `CLAUDE.md` holds the brand's
+conventions: vocabulary, path grammar, files per folder, and the brand's own
+choices. Read it too when working on output.
+
+## Rules
+
+- Git repo `~/source/sharadox-brand-generator`, repo name
+  `sharadox-brand-generator`. Branch flow:
+  - `index` is production and `development` is integration;
+  - every task gets a `<task-name>.development` branch made from
+    `development`;
+  - commit on the task branch without asking;
+  - merge only with the user's permission;
+  - delete the task branch right after it is merged into `development`.
+- Commit messages are one past-tense sentence ending with a period. The commit
+  email is `39776725+MicaelPiresCom@users.noreply.github.com`.
+- Sharadox GitHub organization: hands off. Never change org settings, rulesets
+  or other repos. There is no remote yet.
+- License: **Sharadox Open Source License 0.1.0**. `LICENCA.md` is the binding
+  Portuguese text, `LICENSE.md` is the English translation, and `NOTICE.md`
+  holds the notice. Copy the license texts verbatim from
+  `github.com/Sharadox/sharadox-open-source-license`; never edit them.
+- **Never put a brand's assets in this repository** (they are under the
+  brand's own license): only code, the default configuration and the default
+  background. Brand inputs live in the brand repository.
+- Use `·` (middle dot) as the text separator.
+- **Every change must keep Sharadox's output identical** unless the user asked
+  for a change: run on `~/source/sharadox-brand` and check `git status` there
+  shows nothing.
+
+## How it works
+
+Rust. The code lives in `source/` rather than Cargo's default `src/`,
+following the user's naming rule. It is formatted with `cargo fmt`, using tabs
+and a width of 80 (`rustfmt.toml`), and must pass `cargo clippy` with no
+warnings.
+
+A **brand repository** holds its inputs in `source/generator/input/` and
+receives the generated assets in `source/`. Run from the brand repository
+(the path argument defaults to the current folder):
+
+```sh
+cargo run --release --manifest-path ~/source/sharadox-brand-generator/Cargo.toml              # everything
+cargo run --release --manifest-path ~/source/sharadox-brand-generator/Cargo.toml -- --no-image # SVGs only, fast
+cargo run --release --manifest-path ~/source/sharadox-brand-generator/Cargo.toml -- <brand repository>
+```
+
+A run moves the old generated folders to
+`~/.cache/sharadox-brand-generator/image-cache/<brand folder>` (or
+`$XDG_CACHE_HOME/…`) and reuses every PNG/favicon whose `inkscape.svg` is
+byte-identical, so only new or changed assets are exported. A cache left by a
+run that stopped early is kept (it still holds the previous output). A
+`--no-image` run leaves the generated folders **without** PNGs (and empties
+the cache); restore unchanged ones with `git checkout` in the brand
+repository before the next full run, or do a full run before committing.
+
+What a run does:
+
+1. Loads the [configuration](#configuration) and reads the inputs from the brand's
+   `source/generator/input/`.
+2. Builds every asset variant as a tree with palette tokens (`{foreground}`,
+   `{background}`, `{middleground}`).
+3. **Deletes and rebuilds** the folders it owns: `GENERATED` in `main.rs`
+   (`icon`, `background`, `text/separator`), every configured phrase
+   (`name`, `description`), the output of every input folder, and every
+   character folder (a single character, or `full-stop`). Never hand-edit
+   files in them; change the generator, the configuration or the input
+   instead.
+4. Writes `inkscape.svg` (tokens become the color theme's hex) and
+   `index.svg`, and the `index.txt` files (the phrase inputs, copied, and the
+   separator).
+5. Runs Prettier over the generated folders.
+6. Exports the PNGs with Inkscape in parallel, from each `inkscape.svg`. Every
+   run gets its own `--app-id-tag`, because parallel instances sharing one
+   D-Bus ID crash. Then it packs `favicon.ico` with `magick`.
+
+Output is deterministic: two runs give byte-identical files.
+
+Modules:
+
+| File            | Role                                                                   |
+| --------------- | ---------------------------------------------------------------------- |
+| `main.rs`       | orchestration, generated folders, which PNGs each folder gets          |
+| `config.rs`     | the brand configuration: defaults, `input/index.json`, name checks     |
+| `node.rs`       | the XML tree, `style` helpers, number formatting, serialization        |
+| `theme.rs`      | color themes, palettes, token resolution, `rgb()`                      |
+| `canvas.rs`     | padded/ratio canvases, placement math, guide stroke width              |
+| `compose.rs`    | adding an asset to a background (`add/background/…`)                   |
+| `font.rs`       | typefaces, weights, casings; shaping, outlines, ink extents            |
+| `text.rs`       | phrases (name, descriptions) and their characters                      |
+| `corner.rs`     | corner themes: rounding artwork corners and guide shapes               |
+| `skeleton.rs`   | the fixed `inkscape.svg` skeleton, variants, rectangles, canvas guides |
+| `input.rs`      | finds and reads a hand-drawn input (artwork and guides)                |
+| `production.rs` | `inkscape.svg` tree → `index.svg` tree                                 |
+| `export.rs`     | Prettier, Inkscape PNG export, ImageMagick favicon                     |
+| `icon.rs`       | the icon asset                                                         |
+| `background.rs` | the background asset, and fitting it to any canvas                     |
+
+### Inputs
+
+All in the brand repository's `source/generator/input/`. An input is drawn in the sharp corner
+theme (radius 0, `square`) and in **any color theme with colors of its own**
+(`black` or `white`); the generator finds which one by its path and reads the
+colors with that theme. Two inputs of one asset (two color themes) stop the
+run. Inputs are the `add/template` version (artwork and guides visible).
+
+| Input          | Path                                                                    | Without it                                         |
+| -------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
+| configuration  | `index.json`                                                            | the defaults (`input/default/index.json`, here)    |
+| icon           | `icon/square/<black\|white>/brand/add/template/inkscape.svg`            | no icon                                            |
+| background     | `background/square/<black\|white>/background/add/template/inkscape.svg` | the default (padded canvas filled with background) |
+| name           | `name/index.txt` (`Sharadox`)                                           | no name                                            |
+| descriptions   | `description/<language>/index.txt`, one folder per language             | no description                                     |
+| text separator | `text/separator/index/index.txt`                                        | the configured `separator` (`·`)                   |
+
+- Sharadox does **not** pass a background input (user rule: don't pass an
+  input that gives the same result as the default).
+- Phrase inputs (`index.txt`, no trailing newline) are written in **title
+  case without a full stop** (`Technologies That Simplify the World`); the
+  generator makes every other casing from it. They are **copied to the
+  output** (`source/name/index.txt`, `source/description/english/index.txt`).
+- A phrase is any configured `phrases` entry: `input/<name>/index.txt`, or one
+  `input/<name>/<item data>/index.txt` per item data folder (language).
+- The Geist fonts are needed too, outside the repo (see Configuration).
+
+### Configuration
+
+`input/default/index.json` (in this repository) is the built-in default:
+**Sharadox's** (compiled into the generator; `cargo run` rebuilds it).
+A brand writes `source/generator/input/index.json` (in its own repository) with only what
+differs; it is merged over the default as a JSON Merge Patch (RFC 7386):
+objects merge key by key, `null` removes a key, lists and values replace. Every
+name used must be defined, or the run stops. Sharadox has no
+`input/index.json` (its values are the defaults).
+
+| Key            | What it sets (Sharadox's default)                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `fonts`        | font folder (`/usr/share/fonts/OTF`; `FONTS` env overrides)                                                          |
+| `palettes`     | the color roles (`background`, `foreground`, `brand`, `middleground`)                                                |
+| `guide`        | guide color (`#00ffff`)                                                                                              |
+| `editor`       | palettes of the Inkscape page and grid (`background`, `foreground`)                                                  |
+| `colorThemes`  | each with `colors` per palette (`black`, `white`), or a `light`/`dark` pair (`inherit` = `white` + `black`)          |
+| `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                        |
+| `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)            |
+| `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                   |
+| `padding`      | padding of the `padded` canvas (16)                                                                                  |
+| `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920)                                     |
+| `png`          | `longestSide` of `index.png` (1080)                                                                                  |
+| `separator`    | default text separator (`·`)                                                                                         |
+| `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes) |
+| `background`   | palette, corner themes, color themes, canvases, `exports`                                                            |
+| `phrases`      | per phrase: typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`                   |
+| `characters`   | `exports` of the characters (their variants follow the phrases)                                                      |
+
+`exports`: `png` (`index.png`; never on light/dark themes), `sizes` (extra
+square PNGs) and `favicon` (sizes packed into `favicon.ico`), the last two on
+square canvases only. `backgrounds`: `cornerThemes` (a list, or a list per
+asset corner theme for the icon) and `canvases` (each canvas → the color
+themes made on it; a canvas left out gets no composition).
+
+Sharadox's current choices (user rules, 2026-12-08), all in
+`input/default/index.json`:
+
+- Icon: `brand`; `square`, `rounded`, `circle`; `black`, `white`, `inherit`;
+  PNG + 16/32/48/180/192/512 + favicon 16/32/48; on the `square` background and
+  its own corner theme's; every canvas, but no `inherit` on 16x9 and 9x16.
+- Background: `background`; 3 corner themes; `black`, `white`; padded, 1x1,
+  16x9, 9x16; PNG.
+- Name: `sans-serif`, `emphasis` weight, `emphasis` casing (`Sharadox`),
+  `black`, `white`, `brand`; every background corner theme and canvas.
+- Description: `sans-serif`, `text` weight, `uppercase`, `black`, `white`,
+  `middleground`; no backgrounds.
+- Characters: PNG; only what the phrases need.
+
+### Generated so far
+
+- **Icon** (`icon.rs`): the artwork and the guide tree are copied from the
+  input as drawn. Only the styling, transforms and viewBoxes change.
+- **Background** (`background.rs`): the input is the padded background
+  (64×64 = the 32×32 icon + the padding on every side). On another canvas
+  (`place`), every rect covering the whole input (`background`, `border`)
+  covers the whole canvas, and the centered circle (`safe-area`) keeps its
+  share of the side, on square canvases only. Anything else in the input stops
+  the generator with an error, until a rule for it is added.
+- **Compositions** (`add/background/…`, `compose.rs`): each asset and the
+  background are generated **individually** from their own inputs; a
+  composition is made by **adding** them:
+  - the canvas is the background placed for the asset's size, in the same
+    color theme and the configured corner theme;
+  - `index`: the asset's layer style; the background's elements first, with
+    the background's own layer properties that differ moved onto them
+    (`fill: {background}`), then the asset, transformed;
+  - `template`: the asset's guides in a transformed group, then the
+    background's guides (`border` stays last).
+- **Corner themes**: see
+  [Base unit and line thickness](#base-unit-and-line-thickness).
+- **Text** (`text.rs`, `font.rs`):
+  - Text separator (no trailing newline): `text/separator/index/index.txt` =
+    the bare separator (input or `·`); `text/separator/index.txt` = with a
+    space on each side: `·`.
+  - Characters are **made as needed**: every character a phrase writes, only
+    in the variants that phrase uses (typeface, weight, color theme, palette),
+    at `<character>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`.
+    A letter folder is the lowercase letter (folders `S` and `s` would clash
+    on case-insensitive file systems); the casing folder picks the case.
+    `full-stop` has no casing folder; spaces have no ink and no asset.
+    Characters get **no background compositions**. Characters no longer
+    needed anywhere are **deleted**.
+  - Layout: glyphs are shaped with the font's kerning by `rustybuzz` (the
+    same shaping as Inkscape). The canvas is "fit-content": from the first
+    glyph's ink start to the last glyph's ink end (exact curve extrema), 32
+    tall. A phrase is built from the character assets themselves, each at
+    the ink position the layout gives it (same code everywhere).
+  - The black files matched the human's manual letters and name (numbers
+    within 0.00013, the old files' Inkscape rounding noise) before those were
+    deleted from `source/old`.
+- Not yet: logotype.
+- Check: the generated `black` `inkscape.svg` files were byte-identical to the
+  human's manual files before those were deleted from `source/old`. Since
+  then, on the user's request, `fill-rule: evenodd` sits on the composition
+  `index` layer instead of on the icon path (it renders the same).
+
+### Adding a new asset type
+
+1. Ask the user for the input and the exact list of variants wanted. Ask
+   before acting.
+2. Put the input under `source/generator/input/<its path>`. Do not change the
+   user's original.
+3. Add its settings to `config.rs` and `input/default/index.json` (variants,
+   exports, backgrounds), a module like `icon.rs`, and add it to `GENERATED`
+   and to `main.rs`.
+4. Check the generated `black` `inkscape.svg` files against the manual ones in
+   `source/old`. They should be byte-identical unless the user asked for a
+   change. Look at a few PNGs.
+5. Run twice and compare checksums (deterministic), then run
+   `cargo fmt` and `cargo clippy`.
+6. Delete the manual version from `source/old`, update this file, commit.
+
+## SVG skeleton (`inkscape.svg`)
+
+```svg
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 W H"
+	xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+	xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+>
+	<sodipodi:namedview …editor settings… >
+		<inkscape:grid … />
+	</sodipodi:namedview>
+	<g
+		style="…"
+		inkscape:groupmode="layer"
+		inkscape:label="index"
+		inkscape:highlight-color="{foreground}"
+	>…artwork…</g>
+	<g
+		style="…"
+		inkscape:label="template"
+		inkscape:highlight-color="#00ffff"
+		sodipodi:insensitive="true"
+	>…guides…</g>
+</svg>
+```
+
+- The editor settings (`sodipodi:namedview` and its `inkscape:grid`) are
+  **read from the input** (`input.rs`), so an edit there (e.g. grid opacity)
+  reaches every generated file on the next run. Only the colors change per
+  color theme: `pagecolor` and `inkscape:deskcolor` take the background
+  palette, and the grid `color` and `empcolor` take the foreground palette.
+- Edit the input, never a generated file: generated folders are rebuilt on
+  every run.
+- The `index` layer is the artwork. When it is empty it is written as
+  `></g>`.
+- The `template` group holds the guides. It is **not** an Inkscape layer (no
+  `inkscape:groupmode`), and it is locked (`sodipodi:insensitive`).
+- Labels use kebab-case (`horizontal-center`, `safe-area`).
+
+### Attribute order (on every element)
+
+1. Geometry, always written, including zeros:
+   - `rect`: `x y width height rx ry`;
+   - `circle`: `cx cy r`;
+   - `line`: `x1 y1 x2 y2`;
+   - `path`: `d`;
+   - `text`: `x y`.
+2. `transform`
+3. `style` (in `index.svg`: `class`, then the presentation attributes)
+4. `inkscape:groupmode`
+5. `inkscape:label`
+6. `inkscape:highlight-color`
+7. `sodipodi:insensitive`
+
+### Style property order
+
+```
+?display?, ?font-family?, ?font-weight?, ?font-size?, fill, ?fill-rule?, stroke, stroke-width
+```
+
+- `?x?` means: include it only when needed. `fill`, `stroke` and
+  `stroke-width` are mandatory on the layer-level `index` and `template`
+  groups.
+- When the item contains text, the 3 font properties `font-family`,
+  `font-weight` and `font-size` always appear together, on the `index` layer.
+- **Styling goes on the highest element possible.** In `inkscape.svg` that is
+  the `index` layer and the `template` group, never `<svg>`, because the
+  Inkscape GUI ignores styles there. Inner elements carry only the overrides
+  they need: `style="display: none"`, `style="fill: {background}"`,
+  `style="stroke-width: 0.05"`.
+- Layer styles by kind:
+  - Text `index` layer:
+    `font-family: Geist; font-weight: 600; font-size: 22px; fill: …; stroke: none; stroke-width: 0`.
+    Monospace uses `font-family: Geist Mono`.
+  - Icon `index` layer (alone and in compositions):
+    `fill: {brand}; fill-rule: evenodd; stroke: none; stroke-width: 0`.
+  - Background `index` layer: `fill: {background}; stroke: none; stroke-width: 0`.
+  - `template` group: `fill: none; stroke: #00ffff; stroke-width: 0.05`.
+    On 1080-based canvases the stroke width is `calc(0.05 * 33.75)`.
+
+### Numbers
+
+- Keep full precision, exactly as computed. Never round by hand. The
+  generator's `number()` writes up to 12 decimals and trims trailing zeros:
+  `16.875`, `270`, `1.6875`.
+- Transforms are written `translate(x y) scale(s)`, separated by spaces, never
+  commas. A translate of 0 on an axis is still written: `translate(40 0)`.
+- Paths use absolute, spaced commands: `M 0 16 L 32 16`.
+- Colors in `inkscape.svg` are lowercase 6-digit hex.
+
+## `index.svg` format
+
+The generator makes it directly from the `inkscape.svg` tree, without an
+Inkscape export (`production.rs`):
+
+- The root keeps only `xmlns` and `viewBox`, with no width or height.
+- The editor settings and every `inkscape:`, `sodipodi:` and `xmlns:`
+  attribute are removed.
+- Guides are `<line>`s, never `<path>`s. `inkscape.svg` draws each straight
+  guide twice, a hidden `<line>` plus a `<path>`, only because Inkscape can
+  edit paths but not lines. `index.svg` keeps the line (made visible) and
+  drops the path.
+- Other hidden elements (`display: none`) are removed, such as the hidden
+  layer. For text, the outline paths will be kept instead of the `<text>`.
+- `style` becomes SVG presentation attributes, in the same order:
+  `fill="rgb(255 255 255)" fill-rule="evenodd" stroke="none" stroke-width="0"`.
+- Colors are written as `rgb(r g b)`, with spaces and no commas. `calc(a * b)`
+  is evaluated (`1.6875`).
+- `x`, `y`, `rx` and `ry` are always present, even when they are 0.
+- **A `<g>` is kept only when it is needed to select a part of the asset.**
+  - When both the `index` and `template` groups are present (`add/template`),
+    both are kept, so each can be selected on its own.
+  - When only one is left, it is dropped and its attributes move up to
+    `<svg>` (the highest element possible).
+  - An empty `index` or `template` group is dropped.
+  - **Any other `<g>` with exactly one child is removed.** Its attributes
+    move down to that child: the group's `transform` goes before the child's,
+    and the child's own presentation values win. Groups with several children
+    are kept, even without attributes.
+- **`inherit`**: this is the only file of an `inherit` folder.
+  - `<style>` is used only for what strictly needs CSS: the theme colors.
+    Everything else stays SVG attributes.
+  - No classes or ids. Rules target the highest element possible: `:root` by
+    default, otherwise a structural selector such as `:root > rect` or
+    `:root > g:first-of-type > rect`.
+  - The `white` rules come first, then the `black` rules inside
+    `@media (prefers-color-scheme: dark)`. Every rule, and the media query, is
+    separated from the previous one by a blank line, inside the media query
+    too.
+
+## Colors
+
+| Palette        | `black` (dark, default) | `white` (light) |
+| -------------- | ----------------------- | --------------- |
+| `background`   | `#000000` (0 0 0)       | `#ffffff`       |
+| `foreground`   | `#ffffff` (255 255 255) | `#000000`       |
+| `brand`        | `#ffffff` (255 255 255) | `#000000`       |
+| `middleground` | `#a1a1a1` (161 161 161) | `#5e5e5e`       |
+
+- Template guides use `#00ffff` in every color theme. It is not a palette.
+- `brand` is the color the icon is drawn in. Sharadox's brand color has the
+  same values as `foreground`, but it is its own palette: the icon is
+  identified as `brand` (folder and token), never `foreground`. When two
+  palettes share a value, an input's colors are read as the palette in its
+  own path (`input::read`'s `palette`).
+- `inherit` = `white` by default, `black` in dark mode.
+- On the user's naming, colors are written in CSS as, for example:
+  - `foreground-color-rgb 255 255 255`
+  - `foreground-color rgb(255 255 255)`
+  - `foreground-transparent-color rgb(255 255 255 / 15%)`
+
+## Geometry
+
+### Base unit and line thickness
+
+- The base is the **icon: viewBox `0 0 32 32`**. Everything else is built by
+  adding to it.
+- Drawn lines have a thickness of **4**, so a dot is 4×4.
+- Corner theme radius, applied to **external corners only**, never internal
+  ones:
+  - `square` = 0;
+  - `rounded` = 1;
+  - `circle` = 2, which makes a 4×4 dot a circle.
+
+- Inputs are drawn `square`; the generator makes `rounded` and `circle`
+  (`corner.rs`):
+  - artwork paths: every external corner (its inside is filled, tested with
+    the even-odd rule) becomes an arc tangent to both edges
+    (`A r r 0 0 1 x y`); internal corners (holes, the center pinch) stay
+    sharp;
+  - when the arcs at both ends of an edge don't fit on it, both radii shrink
+    by the same factor so the arcs meet exactly. On the icon this happens in
+    `circle` on the short bar ends (2.83 long): the radius there is about
+    1.92 or 1.9998;
+  - guides: every `rect` shape gets `rx`/`ry` = the radius, except `border`,
+    which delimits the element's canvas, not its shape. Lines and circles
+    don't change.
+- The icon and the background have all 3 corner
+  themes. The background's own shapes (its `background` rect, not `border`)
+  get `rx`/`ry` = the corner theme radius × the scale the background's own
+  asset (the 32×32 icon) has on that canvas: 1/2 on the padded canvas and
+  16.875/33.75 on `1x1`, `16x9` and `9x16`. It does not depend on what is
+  placed on it, so every asset gets the same background.
+- **Pairings (user rule):** an asset with a corner theme (the icon) is added
+  to the `square` background and to the background of its own corner theme;
+  an asset without one (text) is added to all 3; always in the same color
+  theme:
+  - `square` asset → `square` background;
+  - `rounded` asset → `square` and `rounded` backgrounds;
+  - `circle` asset → `square` and `circle` backgrounds.
+
+- The current Sharadox icon is one `path` labeled `icon`, using
+  `fill-rule: evenodd`. It is in the generator input.
+
+### Backgrounds and the display-asset hierarchy
+
+1. The **icon** is 32×32.
+2. **Padded canvas** (`background/square/…`, no ratio): canvas = asset + **16
+   on every side**, and the asset is placed at `translate(16 16)` with no
+   scale. The icon on it gives 64×64, which is the base "display asset" and
+   defines the **minimum padding** every display asset must have.
+3. **Display assets in the default ratios**:
+
+   | Ratio  | Canvas    |
+   | ------ | --------- |
+   | `1x1`  | 1080×1080 |
+   | `16x9` | 1920×1080 |
+   | `9x16` | 1080×1920 |
+   - README rule: the asset is as large as possible without exceeding 50% of
+     the background width or height.
+   - `s = min((W/2)/w, (H/2)/h)`, then
+     `translate((W − w·s)/2 (H − h·s)/2) scale(s)`.
+   - Example: the icon on 16x9 is `translate(690 270) scale(16.875)`.
+   - Guide stroke on these canvases is `calc(0.05 * 33.75)` (33.75 = 1080/32).
+     The scaled guide group inside resets it with `style="stroke-width: 0.05"`.
+
+- **safe-area**: a guide circle on square background canvases only, centered,
+  with r = 3/8 of the side: `r="24"` on 64×64 and `r="405"` on 1080×1080. The
+  icon alone has none.
+- The background alone holds
+  `<rect x="0" y="0" width="W" height="H" rx="0" ry="0" inkscape:label="background"/>`
+  in an `index` layer filled with `{background}`.
+
+### Composition layout (`add/background/…`)
+
+```svg
+<g style="fill: {brand}; fill-rule: evenodd; stroke: none; stroke-width: 0" inkscape:groupmode="layer" inkscape:label="index" …>
+	<rect … style="fill: {background}" inkscape:label="background" />
+	<path d="…" transform="…" inkscape:label="icon" />
+	<!-- or, for a logotype or name: <g transform="…" inkscape:label="logotype|name">…</g> -->
+</g>
+<g style="<template style for the canvas>" inkscape:label="template" …>
+	<g transform="<same transform>" style="stroke-width: 0.05" inkscape:label="<asset>">…asset guides…</g>
+	<circle … inkscape:label="safe-area" />   <!-- square canvases only -->
+	<rect … inkscape:label="border" />
+</g>
+```
+
+- The `index` layer keeps the asset's own layer style, `fill-rule` included
+  (it changes nothing on the background rect).
+- The background rect is first and overrides `fill`.
+- The icon and its background always share the color theme; the corner
+  themes pair as described in [Corner themes](#base-unit-and-line-thickness);
+  the icon uses `brand` and the background uses `background`.
+- On the padded canvas the transform is just `translate(16 16)`, with no
+  `style` on the guide group.
+
+### Guide trees (template group content)
+
+Guides are drawn twice: a hidden
+`<line … style="display: none" inkscape:label="index"/>` followed by
+`<path d="M … L …" inkscape:label="index"/>`.
+
+- **Icon guides**: taken from the input as drawn:
+  - `line/diagonal/{horizontal, vertical, index}/{down, up}`;
+  - `line/horizontal-center`;
+  - `line/vertical-center`;
+  - `shape/{in, out}/{horizontal-rectangle, vertical-rectangle, circle, square}`;
+  - `rect` `border`.
+- **Text guides** (manual, still in `source/old`):
+  `line/{horizontal-down, horizontal-center, horizontal-up}`, then `rect`
+  `border`.
+- Compositions nest each part's guide tree in a `g` labeled with that part
+  (`icon`, `name`, `logotype`). The canvas's own `safe-area` and `border` come
+  last. `border` is always the last element.
+
+## Text
+
+- `font-size: 22px`, baseline `y="24"`, line box height 32. Guides: lines at
+  y = 24 (`horizontal-down`), 16 (`horizontal-center`) and 8
+  (`horizontal-up`), then the `border`.
+- `inkscape.svg`: the editable `<text>` gets a negative `x` equal to the left
+  side bearing, so the ink starts at x = 0 (`<text x="-1.166" y="24">` for
+  `S` in Geist 600). Next to it, the outline `<path … style="display:
+none">` with the same label: the production version. Both are labeled
+  with the character (`S`, `s`, `full-stop`).
+- The name: a hidden per-letter breakdown (the character assets, from
+  **last to first**, each in `<g transform="translate(<x> 0)"
+inkscape:label="<character>">`; the first has no transform), then the
+  visible full `<text … inkscape:label="name">`.
+- `index.svg`: no `<text>`. Each `<text>` is dropped and the hidden outline
+  next to it is shown (`production.rs`, `outlines`); font properties go.
+- On a background, an asset with several top elements (the name) is wrapped
+  in `<g transform="…" inkscape:label="name">`; a single one (the icon path)
+  takes the transform itself.
+
+## Formatting
+
+`cargo fmt` (tabs, width 80, `rustfmt.toml`) and `cargo clippy` with no
+warnings. Markdown and JSON are formatted with Prettier (`.prettierrc.json`),
+with the copy bundled with the VS Code extension (`PRETTIER` overrides its
+location):
+
+```sh
+node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --check CLAUDE.md README.md input/default/index.json
+```
+
+Do not run Prettier on `LICENCA.md`, `LICENSE.md` and `SECURITY.md`, which are
+verbatim copies.
+
+## Checklist: verifying
+
+- `cargo fmt --check` and `cargo clippy` are clean.
+- A full run on `~/source/sharadox-brand` finishes with no error and leaves
+  `git status` there empty (unless the change is meant to change the output),
+  and a second run is byte-identical.
+- To test a brand configuration, commit first, add a temporary
+  `source/generator/input/index.json` in the brand repository, run with
+  `--no-image`, inspect, then remove it and restore with `git checkout` and
+  `git clean`.

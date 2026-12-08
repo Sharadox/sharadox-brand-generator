@@ -1,0 +1,113 @@
+{
+	"fonts": "/usr/share/fonts/OTF",
+	"palettes": ["background", "foreground", "brand", "middleground"],
+	"guide": "#00ffff",
+	"editor": { "page": "background", "grid": "foreground" },
+	"colorThemes": [
+		{
+			"name": "black",
+			"colors": {
+				"background": "#000000",
+				"foreground": "#ffffff",
+				"brand": "#ffffff",
+				"middleground": "#a1a1a1"
+			}
+		},
+		{
+			"name": "white",
+			"colors": {
+				"background": "#ffffff",
+				"foreground": "#000000",
+				"brand": "#000000",
+				"middleground": "#5e5e5e"
+			}
+		},
+		{ "name": "inherit", "light": "white", "dark": "black" }
+	],
+	"cornerThemes": [
+		{ "name": "square", "radius": 0 },
+		{ "name": "rounded", "radius": 1 },
+		{ "name": "circle", "radius": 2 }
+	],
+	"typefaces": [
+		{ "name": "sans-serif", "family": "Geist", "file": "Geist-{weight}.otf" },
+		{
+			"name": "monospace",
+			"family": "Geist Mono",
+			"file": "GeistMono-{weight}.otf"
+		}
+	],
+	"weights": [
+		{ "name": "text", "value": 400, "file": "Regular" },
+		{ "name": "interactive", "value": 500, "file": "Medium" },
+		{ "name": "emphasis", "value": 600, "file": "SemiBold" }
+	],
+	"padding": 16,
+	"canvases": [
+		{ "name": "1x1", "width": 1080, "height": 1080 },
+		{ "name": "16x9", "width": 1920, "height": 1080 },
+		{ "name": "9x16", "width": 1080, "height": 1920 }
+	],
+	"png": { "longestSide": 1080 },
+	"separator": "·",
+	"icon": {
+		"palette": "brand",
+		"cornerThemes": ["square", "rounded", "circle"],
+		"colorThemes": ["black", "white", "inherit"],
+		"exports": {
+			"png": true,
+			"sizes": [16, 32, 48, 180, 192, 512],
+			"favicon": [16, 32, 48]
+		},
+		"backgrounds": {
+			"cornerThemes": {
+				"square": ["square"],
+				"rounded": ["square", "rounded"],
+				"circle": ["square", "circle"]
+			},
+			"canvases": {
+				"padded": ["black", "white", "inherit"],
+				"1x1": ["black", "white", "inherit"],
+				"16x9": ["black", "white"],
+				"9x16": ["black", "white"]
+			}
+		}
+	},
+	"background": {
+		"palette": "background",
+		"cornerThemes": ["square", "rounded", "circle"],
+		"colorThemes": ["black", "white"],
+		"canvases": ["padded", "1x1", "16x9", "9x16"],
+		"exports": { "png": true }
+	},
+	"phrases": [
+		{
+			"name": "name",
+			"typefaces": ["sans-serif"],
+			"weights": ["emphasis"],
+			"casings": ["emphasis"],
+			"colorThemes": ["black", "white"],
+			"palettes": ["brand"],
+			"exports": { "png": true },
+			"backgrounds": {
+				"cornerThemes": ["square", "rounded", "circle"],
+				"canvases": {
+					"padded": ["black", "white"],
+					"1x1": ["black", "white"],
+					"16x9": ["black", "white"],
+					"9x16": ["black", "white"]
+				}
+			}
+		},
+		{
+			"name": "description",
+			"typefaces": ["sans-serif"],
+			"weights": ["text"],
+			"casings": ["uppercase"],
+			"colorThemes": ["black", "white"],
+			"palettes": ["middleground"],
+			"exports": { "png": true }
+		}
+	],
+	"characters": { "exports": { "png": true } }
+}

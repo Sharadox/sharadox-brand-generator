@@ -1,0 +1,373 @@
+//! The brand configuration: everything that is a brand choice rather than a
+//! rule of the system (colors, color themes, corner themes, typefaces,
+//! weights, canvases, which variants each asset gets and what it exports).
+//!
+//! `input/default/index.json` (in this repository) is the built-in default:
+//! Sharadox's. A brand changes it with an optional `index.json` in its own
+//! inputs (`source/generator/input/index.json` of the brand repository), merged over the default as a
+//! JSON Merge Patch (RFC 7386): objects merge key by key, `null` removes a
+//! key, anything else (lists, numbers, text) replaces the default's value.
+//! So a brand writes only what differs, for example just `colorThemes`.
+//!
+//! Every name used in an asset (a color theme, palette, corner theme,
+//! typeface, weight, casing or canvas) must be defined; the run stops on an
+//! unknown name.
+
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::OnceLock;
+
+static CONFIGURATION: OnceLock<Configuration> = OnceLock::new();
+
+/// The configuration of this run (loaded by [`load`]).
+pub fn get() -> &'static Configuration {
+	CONFIGURATION
+		.get()
+		.expect("the configuration is not loaded")
+}
+
+/// Loads the built-in `input/default/index.json`, merged with the brand's
+/// `<inputs>/index.json` if it exists.
+pub fn load(inputs: &Path) {
+	let mut value: Value =
+		serde_json::from_str(include_str!("../input/default/index.json"))
+			.expect("input/default/index.json is not valid JSON");
+	let brand = inputs.join("index.json");
+	if let Ok(text) = std::fs::read_to_string(&brand) {
+		let overrides: Value =
+			serde_json::from_str(&text).unwrap_or_else(|error| {
+				panic!("{} is not valid JSON: {error}", brand.display())
+			});
+		merge(&mut value, overrides);
+	}
+	let configuration: Configuration = serde_json::from_value(value)
+		.unwrap_or_else(|error| panic!("bad configuration: {error}"));
+	configuration.check();
+	CONFIGURATION
+		.set(configuration)
+		.unwrap_or_else(|_| panic!("the configuration is loaded twice"));
+}
+
+fn merge(base: &mut Value, overrides: Value) {
+	match (base, overrides) {
+		(Value::Object(base), Value::Object(overrides)) => {
+			for (key, value) in overrides {
+				if value.is_null() {
+					base.remove(&key);
+					continue;
+				}
+				match base.get_mut(&key) {
+					Some(existing) => merge(existing, value),
+					None => {
+						base.insert(key, value);
+					}
+				}
+			}
+		}
+		(base, overrides) => *base = overrides,
+	}
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Configuration {
+	/// The folder of the font files (`FONTS` overrides it).
+	pub fonts: String,
+	/// Every palette (color role). Order matters only for ties: an input
+	/// color shared by several palettes becomes the input's own palette, or
+	/// else the first one listed.
+	pub palettes: Vec<String>,
+	/// The color of every template guide.
+	pub guide: String,
+	pub editor: Editor,
+	pub color_themes: Vec<ColorThemeSettings>,
+	pub corner_themes: Vec<CornerThemeSettings>,
+	pub typefaces: Vec<TypefaceSettings>,
+	pub weights: Vec<WeightSettings>,
+	/// The padding of the `padded` canvas, around the asset.
+	pub padding: f64,
+	/// The ratio canvases (the `padded` canvas always exists).
+	pub canvases: Vec<CanvasSettings>,
+	pub png: Png,
+	/// The text separator when `input/text/separator/index/index.txt` does
+	/// not exist.
+	pub separator: String,
+	pub icon: IconSettings,
+	pub background: BackgroundSettings,
+	pub phrases: Vec<PhraseSettings>,
+	pub characters: CharacterSettings,
+}
+
+/// Which palettes the Inkscape editor colors (page, grid) take.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Editor {
+	pub page: String,
+	pub grid: String,
+}
+
+/// A color theme: its own colors, or (like `inherit`) a pair of other color
+/// themes, one for light mode (the default) and one for dark mode.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ColorThemeSettings {
+	pub name: String,
+	#[serde(default)]
+	pub colors: BTreeMap<String, String>,
+	pub light: Option<String>,
+	pub dark: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CornerThemeSettings {
+	pub name: String,
+	/// The corner radius of an asset drawn at its input size (0 = sharp).
+	pub radius: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypefaceSettings {
+	pub name: String,
+	/// The CSS font family.
+	pub family: String,
+	/// The font file name; `{weight}` becomes the weight's `file`.
+	pub file: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WeightSettings {
+	pub name: String,
+	/// The CSS font weight.
+	pub value: u16,
+	/// The font file's weight part (`Regular`, `SemiBold`…).
+	pub file: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CanvasSettings {
+	pub name: String,
+	pub width: f64,
+	pub height: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Png {
+	/// The longest side of `index.png`, unless the canvas is already bigger.
+	pub longest_side: f64,
+}
+
+/// What an asset exports besides `inkscape.svg` and `index.svg`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Exports {
+	/// `index.png` (black and white color themes; `inherit` has no PNGs).
+	pub png: bool,
+	/// Extra square PNGs (`<size>x<size>.png`), for square canvases only.
+	#[serde(default)]
+	pub sizes: Vec<u32>,
+	/// The sizes packed into `favicon.ico`, for square canvases only.
+	#[serde(default)]
+	pub favicon: Vec<u32>,
+}
+
+/// The backgrounds an asset is added to (`add/background/…`).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Backgrounds {
+	/// The background corner themes: a list, or, for assets with corner
+	/// themes (the icon), a list per asset corner theme.
+	pub corner_themes: CornerSelection,
+	/// Each canvas (`padded` or a ratio), with the color themes made on it.
+	pub canvases: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum CornerSelection {
+	All(Vec<String>),
+	PerCorner(BTreeMap<String, Vec<String>>),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct IconSettings {
+	pub palette: String,
+	pub corner_themes: Vec<String>,
+	pub color_themes: Vec<String>,
+	pub exports: Exports,
+	pub backgrounds: Option<Backgrounds>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackgroundSettings {
+	pub palette: String,
+	pub corner_themes: Vec<String>,
+	pub color_themes: Vec<String>,
+	pub canvases: Vec<String>,
+	pub exports: Exports,
+}
+
+/// A text asset written from `input/<name>/index.txt` (or from
+/// `input/<name>/<item data>/index.txt`, e.g. one per language).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PhraseSettings {
+	pub name: String,
+	pub typefaces: Vec<String>,
+	pub weights: Vec<String>,
+	pub casings: Vec<String>,
+	pub color_themes: Vec<String>,
+	pub palettes: Vec<String>,
+	pub exports: Exports,
+	pub backgrounds: Option<Backgrounds>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CharacterSettings {
+	pub exports: Exports,
+}
+
+impl Configuration {
+	/// Stops on any name that is not defined.
+	fn check(&self) {
+		let known = |kind: &str, names: Vec<&str>, used: &[String]| {
+			for name in used {
+				assert!(
+					names.contains(&name.as_str()),
+					"the configuration uses an unknown {kind} `{name}`"
+				);
+			}
+		};
+		let palettes: Vec<&str> =
+			self.palettes.iter().map(String::as_str).collect();
+		let themes: Vec<&str> = self
+			.color_themes
+			.iter()
+			.map(|theme| theme.name.as_str())
+			.collect();
+		let corners: Vec<&str> = self
+			.corner_themes
+			.iter()
+			.map(|corner| corner.name.as_str())
+			.collect();
+		let typefaces: Vec<&str> = self
+			.typefaces
+			.iter()
+			.map(|typeface| typeface.name.as_str())
+			.collect();
+		let weights: Vec<&str> = self
+			.weights
+			.iter()
+			.map(|weight| weight.name.as_str())
+			.collect();
+		let mut canvases = vec!["padded"];
+		canvases
+			.extend(self.canvases.iter().map(|canvas| canvas.name.as_str()));
+		let casings = vec!["lowercase", "uppercase", "text", "emphasis"];
+
+		known(
+			"palette",
+			palettes.clone(),
+			&[self.editor.page.clone(), self.editor.grid.clone()],
+		);
+		for theme in &self.color_themes {
+			match (&theme.light, &theme.dark) {
+				(Some(light), Some(dark)) => {
+					assert!(
+						theme.colors.is_empty(),
+						"the color theme `{}` has both colors and light/dark",
+						theme.name
+					);
+					known(
+						"color theme",
+						themes.clone(),
+						std::slice::from_ref(light),
+					);
+					known(
+						"color theme",
+						themes.clone(),
+						std::slice::from_ref(dark),
+					);
+				}
+				(None, None) => {
+					for palette in &self.palettes {
+						assert!(
+							theme.colors.contains_key(palette),
+							"the color theme `{}` has no `{palette}` color",
+							theme.name
+						);
+					}
+				}
+				_ => panic!(
+					"the color theme `{}` needs both light and dark",
+					theme.name
+				),
+			}
+		}
+		assert!(
+			self.corner_themes.iter().any(|corner| corner.radius == 0.0),
+			"a corner theme with radius 0 is needed: inputs are drawn in it"
+		);
+		let backgrounds = |backgrounds: &Option<Backgrounds>| {
+			let Some(backgrounds) = backgrounds else {
+				return;
+			};
+			match &backgrounds.corner_themes {
+				CornerSelection::All(list) => {
+					known("corner theme", corners.clone(), list);
+				}
+				CornerSelection::PerCorner(map) => {
+					for (corner, list) in map {
+						known(
+							"corner theme",
+							corners.clone(),
+							std::slice::from_ref(corner),
+						);
+						known("corner theme", corners.clone(), list);
+					}
+				}
+			}
+			for (canvas, list) in &backgrounds.canvases {
+				known("canvas", canvases.clone(), std::slice::from_ref(canvas));
+				known("color theme", themes.clone(), list);
+			}
+		};
+		known(
+			"palette",
+			palettes.clone(),
+			std::slice::from_ref(&self.icon.palette),
+		);
+		known("corner theme", corners.clone(), &self.icon.corner_themes);
+		known("color theme", themes.clone(), &self.icon.color_themes);
+		backgrounds(&self.icon.backgrounds);
+		known(
+			"palette",
+			palettes.clone(),
+			std::slice::from_ref(&self.background.palette),
+		);
+		known(
+			"corner theme",
+			corners.clone(),
+			&self.background.corner_themes,
+		);
+		known("color theme", themes.clone(), &self.background.color_themes);
+		known("canvas", canvases.clone(), &self.background.canvases);
+		for phrase in &self.phrases {
+			known("typeface", typefaces.clone(), &phrase.typefaces);
+			known("weight", weights.clone(), &phrase.weights);
+			known("casing", casings.clone(), &phrase.casings);
+			known("color theme", themes.clone(), &phrase.color_themes);
+			known("palette", palettes.clone(), &phrase.palettes);
+			backgrounds(&phrase.backgrounds);
+		}
+	}
+}
