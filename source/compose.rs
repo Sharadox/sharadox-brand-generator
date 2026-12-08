@@ -117,7 +117,7 @@ pub fn compose(
 
 /// Adds a transform to a drawn element, keeping the attribute order:
 /// geometry, `transform`, `style`, then `inkscape:*`.
-fn placed(node: &Node, transform: &str) -> Node {
+pub fn placed(node: &Node, transform: &str) -> Node {
 	let mut result = Node::new(&node.name);
 	let mut added = false;
 	for (key, value) in &node.attributes {
@@ -137,7 +137,7 @@ fn placed(node: &Node, transform: &str) -> Node {
 
 /// Adds style properties to an element (merged into its `style`, or a new
 /// `style` before the `inkscape:*` attributes).
-fn styled(node: &Node, properties: &[(String, String)]) -> Node {
+pub fn styled(node: &Node, properties: &[(String, String)]) -> Node {
 	if properties.is_empty() {
 		return node.clone();
 	}

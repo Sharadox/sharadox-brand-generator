@@ -97,6 +97,10 @@ pub struct Configuration {
 	pub icon: IconSettings,
 	pub background: BackgroundSettings,
 	pub phrases: Vec<PhraseSettings>,
+	/// The icon with a phrase; none if missing (or `null` in a brand's
+	/// configuration).
+	#[serde(default)]
+	pub logotype: Option<LogotypeSettings>,
 	pub characters: CharacterSettings,
 }
 
@@ -226,6 +230,26 @@ pub struct PhraseSettings {
 	pub casings: Vec<String>,
 	pub color_themes: Vec<String>,
 	pub palettes: Vec<String>,
+	pub exports: Exports,
+	pub backgrounds: Option<Backgrounds>,
+}
+
+/// The icon with a phrase (Sharadox: the name), in every font and casing of
+/// that phrase; see `logotype.rs`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LogotypeSettings {
+	/// The phrase written next to the icon.
+	pub phrase: String,
+	/// The palette of both the icon and the phrase.
+	pub palette: String,
+	/// The space between the icon and the phrase.
+	pub gap: f64,
+	/// `left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`.
+	pub directions: Vec<String>,
+	/// The icon's corner themes.
+	pub corner_themes: Vec<String>,
+	pub color_themes: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
 }
@@ -368,6 +392,27 @@ impl Configuration {
 			known("color theme", themes.clone(), &phrase.color_themes);
 			known("palette", palettes.clone(), &phrase.palettes);
 			backgrounds(&phrase.backgrounds);
+		}
+		if let Some(logotype) = &self.logotype {
+			let phrases: Vec<&str> = self
+				.phrases
+				.iter()
+				.map(|phrase| phrase.name.as_str())
+				.collect();
+			known("phrase", phrases, std::slice::from_ref(&logotype.phrase));
+			known(
+				"palette",
+				palettes.clone(),
+				std::slice::from_ref(&logotype.palette),
+			);
+			known(
+				"logotype direction",
+				crate::logotype::DIRECTIONS.to_vec(),
+				&logotype.directions,
+			);
+			known("corner theme", corners.clone(), &logotype.corner_themes);
+			known("color theme", themes.clone(), &logotype.color_themes);
+			backgrounds(&logotype.backgrounds);
 		}
 	}
 }
