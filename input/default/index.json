@@ -127,6 +127,38 @@
 					"16x9": ["black", "white"],
 					"9x16": ["black", "white"]
 				}
+			},
+			"labeled": {
+				"folder": "labeled",
+				"labels": [
+					{ "text": "Website", "extent": "domain", "side": "top" },
+					{ "text": "Email", "extent": "whole", "side": "bottom" }
+				],
+				"typeface": "sans-serif",
+				"weight": "text",
+				"palette": "foreground",
+				"borderOpacity": 0.15,
+				"borderWidth": 1,
+				"gap": 8,
+				"padding": 8,
+				"scale": 0.75,
+				"line": { "palette": "middleground", "width": 1, "dash": 2, "gap": 2 },
+				"radii": { "square": 0, "rounded": 4, "circle": 16 },
+				"colorThemes": ["black", "white"],
+				"exports": { "png": true },
+				"backgrounds": {
+					"cornerThemes": {
+						"square": ["square"],
+						"rounded": ["square", "rounded"],
+						"circle": ["square", "circle"]
+					},
+					"canvases": {
+						"padded": ["black", "white"],
+						"1x1": ["black", "white"],
+						"16x9": ["black", "white"],
+						"9x16": ["black", "white"]
+					}
+				}
 			}
 		}
 	],
