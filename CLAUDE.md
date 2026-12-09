@@ -222,13 +222,14 @@ Sharadox's current choices (user rules, 2026-12-08), all in
     space on each side: `·`.
   - Characters are **made as needed**: every character a phrase writes, only
     in the variants that phrase uses (typeface, weight, color theme, palette),
-    at `<character>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`
-    (no text direction).
+    at `<character>/<text direction>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`
+    (the text directions of the phrases that use it).
   - Phrases: `<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`.
     The text direction (`directions` per phrase; only `left-to-right` is
     drawn so far, the configuration refuses others) is a folder even with
     one value, so the paths never change when more arrive (user rule,
-    2026-12-09). The name inside the logotype has no text direction folder.
+    2026-12-09). Every text has it: characters and the name inside the logotype too (user
+    rule, 2026-12-09); only the directions used are generated.
     A letter folder is the lowercase letter (folders `S` and `s` would clash
     on case-insensitive file systems); the casing folder picks the case.
     `full-stop` has no casing folder; spaces have no ink and no asset.
@@ -245,7 +246,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 - **Logotype** (`logotype.rs`, called from `text.rs` for each font and casing
   of its phrase): the icon (in the corner theme) and the phrase drawn exactly
   as in their own assets, at
-  `logotype/<direction>/[<item data>/]<typeface>/<weight>/<casing>/<corner theme>/<color theme>/<palette>` (the direction first, like any item data; user rule, 2026-12-08).
+  `logotype/<direction>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<corner theme>/<color theme>/<palette>` (the direction first, like any item data; user rule, 2026-12-08).
   - Layout, gap `g` (8): `left-to-right` = icon, then the phrase at
     `translate(wi+g 0)`; `right-to-left` = the phrase, then the icon at
     `translate(wn+g 0)`; both `wi+g+wn` wide, as tall as the taller part (the
