@@ -15,15 +15,18 @@
 //! y = 0 above): out by the gap, across to the other end, back by the gap;
 //! then from the middle, out by the gap again, then the gap again before a
 //! chip (the same gap as between the text and the line). Each straight
-//! piece is its own subpath, so its dash pattern starts with a dash; with
-//! the gap a whole number of patterns plus a dash (8 = 3 + 2 + 3), every
-//! corner and every end touching the text or a chip is drawn. The chip is as tall
-//! as a text line (32), with the padding on the left and right, its corners
-//! rounded by the corner theme's configured radius, then scaled by `scale`
-//! (Sharadox: 0.5, as a 32×32 view box shown at 16×16; the border keeps
-//! its width), filled with the label
-//! palette at the configured fill opacity (none: no fill) and bordered with
-//! it at the configured border opacity.
+//! dash is its own subpath (no `stroke-dasharray`), laid out so the line
+//! always looks finished: an L-shaped dash on each corner (mitered), a
+//! T-shaped one where the middle branch leaves, a full dash at each end
+//! touching the text or a chip, and evenly spaced dashes between them (gaps
+//! as close to the configured one as fits).
+//!
+//! The chip text and corners are drawn as a text line (32 tall), then
+//! scaled by `scale` (Sharadox: 0.75, as a 32×32 view box shown at 24×24);
+//! the padding on the left and right, the border width and the line stay at
+//! their size. The chip is filled with the label palette at the configured
+//! fill opacity (none: no fill) and bordered with it at the configured
+//! border opacity.
 //!
 //! The `index` layer takes the phrase's style: the phrase in a group labeled
 //! with it, then one group per label (`<label>-label`: `line`, `chip`,
@@ -121,26 +124,58 @@ pub fn generate(
 			let layout = text_font.layout(&label.text);
 			// The chip is drawn at its text-line size (32 tall), then scaled.
 			let scale = settings.scale;
-			let width = (layout.width + 2.0 * settings.padding) * scale;
+			let width = layout.width * scale + 2.0 * settings.padding;
 			let chip_height = LINE_HEIGHT * scale;
 			let top = if out > 0.0 {
 				reach + gap
 			} else {
 				reach - gap - chip_height
 			};
-			let point = |x: f64, y: f64| format!("{} {}", number(x), number(y));
+			let (dash, half) = (settings.line.dash, settings.line.dash / 2.0);
+			let target = settings.line.gap;
+			// The dashes at the nodes: an L at each corner, a T at the
+			// middle; then the evenly spaced dashes of each straight run.
+			let mut lines = vec![
+				vec![
+					(start, across - out * half),
+					(start, across),
+					(start + half, across),
+				],
+				vec![
+					(end, across - out * half),
+					(end, across),
+					(end - half, across),
+				],
+				vec![(middle - half, across), (middle + half, across)],
+				vec![(middle, across), (middle, across + out * half)],
+			];
+			use End::{Flush, Shared};
+			for (from, to, first, last) in [
+				((start, edge), (start, across), Flush, Shared),
+				((end, edge), (end, across), Flush, Shared),
+				((start, across), (middle, across), Shared, Shared),
+				((middle, across), (end, across), Shared, Shared),
+				((middle, across), (middle, reach), Shared, Flush),
+			] {
+				lines.extend(dashes(from, to, first, last, dash, target));
+			}
+			let line = lines
+				.iter()
+				.map(|points| {
+					points
+						.iter()
+						.enumerate()
+						.map(|(index, &(x, y))| {
+							let command = if index == 0 { "M" } else { "L" };
+							format!("{command} {} {}", number(x), number(y))
+						})
+						.collect::<Vec<_>>()
+						.join(" ")
+				})
+				.collect::<Vec<_>>()
+				.join(" ");
 			Label {
-				line: format!(
-					"M {} L {} M {} L {} M {} L {} M {} L {}",
-					point(start, edge),
-					point(start, across),
-					point(start, across),
-					point(end, across),
-					point(end, edge),
-					point(end, across),
-					point(middle, across),
-					point(middle, reach),
-				),
+				line,
 				chip: (middle - width / 2.0, top, width),
 				label: label.text.to_lowercase(),
 				index: written(&text_font, &layout, &label.text, &label.text),
@@ -170,16 +205,6 @@ pub fn generate(
 		("fill", "none".to_string()),
 		("stroke", Palette::named(&settings.line.palette).token()),
 		("stroke-width", number(settings.line.width)),
-		(
-			"stroke-dasharray",
-			settings
-				.line
-				.dasharray
-				.iter()
-				.map(|&value| number(value))
-				.collect::<Vec<_>>()
-				.join(" "),
-		),
 	]);
 	let palette = Palette::named(&settings.palette);
 	let mut result = Vec::new();
@@ -255,10 +280,8 @@ pub fn generate(
 				let scaled = |x: f64, y: f64| {
 					format!("{} scale({})", translate(x, y), number(scale))
 				};
-				let mut text = Node::new("g").attribute(
-					"transform",
-					scaled(x + settings.padding * scale, y),
-				);
+				let mut text = Node::new("g")
+					.attribute("transform", scaled(x + settings.padding, y));
 				if !text_style.is_empty() {
 					text = text.attribute("style", style(&text_style));
 				}
@@ -363,6 +386,56 @@ pub fn generate(
 				}
 			}
 		}
+	}
+	result
+}
+
+/// How a straight run of the line ends: with a full dash of its own
+/// (`Flush`, at the text or a chip), or at a node (a corner or the middle)
+/// whose dash covers half a dash of the run.
+#[derive(Clone, Copy)]
+enum End {
+	Flush,
+	Shared,
+}
+
+/// The dashes of a straight run between its end dashes, spaced evenly: as
+/// many as fit with gaps closest to `target`.
+fn dashes(
+	from: (f64, f64),
+	to: (f64, f64),
+	first: End,
+	last: End,
+	dash: f64,
+	target: f64,
+) -> Vec<Vec<(f64, f64)>> {
+	let length = ((to.0 - from.0).powi(2) + (to.1 - from.1).powi(2)).sqrt();
+	let at = |distance: f64| {
+		let ratio = distance / length;
+		(
+			from.0 + (to.0 - from.0) * ratio,
+			from.1 + (to.1 - from.1) * ratio,
+		)
+	};
+	let taken = |end: End| match end {
+		End::Flush => dash,
+		End::Shared => dash / 2.0,
+	};
+	let mut result = Vec::new();
+	if let End::Flush = first {
+		result.push(vec![at(0.0), at(dash)]);
+	}
+	if let End::Flush = last {
+		result.push(vec![at(length - dash), at(length)]);
+	}
+	let free = length - taken(first) - taken(last);
+	let count = ((free - target) / (dash + target)).round().max(0.0);
+	let gap = (free - count * dash) / (count + 1.0);
+	let mut distance = taken(first);
+	for _ in 0..count as usize {
+		distance += gap;
+		result.push(vec![at(distance), at(distance + dash)]);
+		distance += dash;
 	}
 	result
 }

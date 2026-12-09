@@ -285,7 +285,7 @@ pub struct LabeledSettings {
 	pub border_width: f64,
 	/// The space between the text, the line and the chip.
 	pub gap: f64,
-	/// The chip padding on the left and right.
+	/// The chip padding on the left and right (not scaled).
 	pub padding: f64,
 	/// The chip size (with its text, padding and radius) against a text line.
 	pub scale: f64,
@@ -313,7 +313,9 @@ pub struct LabelSettings {
 pub struct LineSettings {
 	pub palette: String,
 	pub width: f64,
-	pub dasharray: Vec<f64>,
+	/// The dash length, and the gap the dashes are spaced closest to.
+	pub dash: f64,
+	pub gap: f64,
 }
 
 #[derive(Deserialize)]
