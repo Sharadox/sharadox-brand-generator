@@ -109,6 +109,25 @@
 			"colorThemes": ["black", "white"],
 			"palettes": ["middleground"],
 			"exports": { "png": true }
+		},
+		{
+			"name": "email",
+			"directions": ["left-to-right"],
+			"typefaces": ["sans-serif"],
+			"weights": ["interactive"],
+			"casings": ["lowercase"],
+			"colorThemes": ["black", "white"],
+			"palettes": ["foreground"],
+			"exports": { "png": true },
+			"backgrounds": {
+				"cornerThemes": ["square", "rounded", "circle"],
+				"canvases": {
+					"padded": ["black", "white"],
+					"1x1": ["black", "white"],
+					"16x9": ["black", "white"],
+					"9x16": ["black", "white"]
+				}
+			}
 		}
 	],
 	"logotype": {
