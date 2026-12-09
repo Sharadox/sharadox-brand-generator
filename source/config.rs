@@ -284,6 +284,8 @@ pub struct LabeledSettings {
 	pub gap: f64,
 	/// The chip padding on the left and right.
 	pub padding: f64,
+	/// The chip size (with its text, padding and radius) against a text line.
+	pub scale: f64,
 	pub line: LineSettings,
 	/// The chip corner radius of each corner theme made.
 	pub radii: BTreeMap<String, f64>,

@@ -13,12 +13,15 @@
 //! Each label marks an extent of the text (`whole`, or `domain`: after the
 //! last `@`) with a dashed line, from the text box's corners (y = 32 below,
 //! y = 0 above): out by the gap, across to the other end, back by the gap;
-//! then from the middle, out by the gap again to a chip. Each straight
+//! then from the middle, out by the gap again, then the gap again before a
+//! chip (the same gap as between the text and the line). Each straight
 //! piece is its own subpath, so its dash pattern starts with a dash; with
 //! the gap a whole number of patterns plus a dash (8 = 3 + 2 + 3), every
 //! corner and every end touching the text or a chip is drawn. The chip is as tall
 //! as a text line (32), with the padding on the left and right, its corners
-//! rounded by the corner theme's configured radius, filled with the label
+//! rounded by the corner theme's configured radius, then scaled by `scale`
+//! (Sharadox: 0.75, as a 32×32 view box shown at 24×24; the border keeps
+//! its width), filled with the label
 //! palette at the configured opacity and bordered with it.
 //!
 //! The `index` layer takes the phrase's style: the phrase in a group labeled
@@ -115,11 +118,14 @@ pub fn generate(
 			let middle = (start + end) / 2.0;
 			let reach = edge + out * 2.0 * gap;
 			let layout = text_font.layout(&label.text);
-			let width = layout.width + 2.0 * settings.padding;
+			// The chip is drawn at its text-line size (32 tall), then scaled.
+			let scale = settings.scale;
+			let width = (layout.width + 2.0 * settings.padding) * scale;
+			let chip_height = LINE_HEIGHT * scale;
 			let top = if out > 0.0 {
-				reach
+				reach + gap
 			} else {
-				reach - LINE_HEIGHT
+				reach - gap - chip_height
 			};
 			let point = |x: f64, y: f64| format!("{} {}", number(x), number(y));
 			Label {
@@ -152,7 +158,7 @@ pub fn generate(
 		left = left.min(x - half);
 		right = right.max(x + width + half);
 		up = up.min(y - half);
-		down = down.max(y + LINE_HEIGHT + half);
+		down = down.max(y + LINE_HEIGHT * settings.scale + half);
 	}
 	let (dx, dy) = (-left, -up);
 	let (width, height) = (right - left, down - up);
@@ -227,8 +233,14 @@ pub fn generate(
 			];
 			for label in &labels {
 				let (x, y, chip_width) = label.chip;
-				let mut text = Node::new("g")
-					.attribute("transform", translate(x + settings.padding, y));
+				let scale = settings.scale;
+				let scaled = |x: f64, y: f64| {
+					format!("{} scale({})", translate(x, y), number(scale))
+				};
+				let mut text = Node::new("g").attribute(
+					"transform",
+					scaled(x + settings.padding * scale, y),
+				);
 				if !text_style.is_empty() {
 					text = text.attribute("style", style(&text_style));
 				}
@@ -247,23 +259,32 @@ pub fn generate(
 								.attribute("x", number(x + dx))
 								.attribute("y", number(y + dy))
 								.attribute("width", number(chip_width))
-								.attribute("height", number(LINE_HEIGHT))
-								.attribute("rx", number(radius))
-								.attribute("ry", number(radius))
+								.attribute(
+									"height",
+									number(LINE_HEIGHT * scale),
+								)
+								.attribute("rx", number(radius * scale))
+								.attribute("ry", number(radius * scale))
 								.attribute("style", style(&chip_style))
 								.attribute("inkscape:label", "chip"),
 							text.attribute("inkscape:label", "text")
 								.children(label.index.clone()),
 						]),
 				);
+				// The chip guides, at the text-line size, scaled; the
+				// stroke stays 0.05 on screen.
 				template.push(
 					Node::new("g")
-						.attribute("transform", translate(x, y))
+						.attribute("transform", scaled(x, y))
+						.attribute(
+							"style",
+							style(&[("stroke-width", number(0.05 / scale))]),
+						)
 						.attribute(
 							"inkscape:label",
 							format!("{}-label", label.label),
 						)
-						.children(guides(chip_width)),
+						.children(guides(chip_width / scale)),
 				);
 			}
 			template.push(
