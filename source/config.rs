@@ -277,8 +277,11 @@ pub struct LabeledSettings {
 	pub typeface: String,
 	pub weight: String,
 	pub palette: String,
-	/// The opacity of the chip fill.
-	pub opacity: f64,
+	/// The opacity of the chip fill; none (or `null`) = no fill.
+	#[serde(default)]
+	pub fill_opacity: Option<f64>,
+	/// The opacity of the chip border.
+	pub border_opacity: f64,
 	pub border_width: f64,
 	/// The space between the text, the line and the chip.
 	pub gap: f64,

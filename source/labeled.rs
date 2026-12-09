@@ -20,9 +20,10 @@
 //! corner and every end touching the text or a chip is drawn. The chip is as tall
 //! as a text line (32), with the padding on the left and right, its corners
 //! rounded by the corner theme's configured radius, then scaled by `scale`
-//! (Sharadox: 0.75, as a 32×32 view box shown at 24×24; the border keeps
+//! (Sharadox: 0.5, as a 32×32 view box shown at 16×16; the border keeps
 //! its width), filled with the label
-//! palette at the configured opacity and bordered with it.
+//! palette at the configured fill opacity (none: no fill) and bordered with
+//! it at the configured border opacity.
 //!
 //! The `index` layer takes the phrase's style: the phrase in a group labeled
 //! with it, then one group per label (`<label>-label`: `line`, `chip`,
@@ -209,15 +210,32 @@ pub fn generate(
 			if !font_differs {
 				text_style.retain(|(key, _)| !key.starts_with("font-"));
 			}
+			// No fill opacity: no fill (the chip is not in an active
+			// state).
 			let mut chip_style = Vec::new();
-			if palette != phrase_palette {
-				chip_style.push(("fill".to_string(), palette.token()));
+			match settings.fill_opacity {
+				None => {
+					chip_style.push(("fill".to_string(), "none".to_string()))
+				}
+				Some(opacity) => {
+					if palette != phrase_palette {
+						chip_style.push(("fill".to_string(), palette.token()));
+					}
+					chip_style
+						.push(("fill-opacity".to_string(), number(opacity)));
+				}
 			}
-			chip_style.extend([
-				("fill-opacity".to_string(), number(settings.opacity)),
-				("stroke".to_string(), palette.token()),
-				("stroke-width".to_string(), number(settings.border_width)),
-			]);
+			chip_style.push(("stroke".to_string(), palette.token()));
+			if settings.border_opacity != 1.0 {
+				chip_style.push((
+					"stroke-opacity".to_string(),
+					number(settings.border_opacity),
+				));
+			}
+			chip_style.push((
+				"stroke-width".to_string(),
+				number(settings.border_width),
+			));
 
 			let mut index = vec![
 				Node::new("g")
