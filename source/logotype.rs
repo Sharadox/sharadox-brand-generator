@@ -3,7 +3,7 @@
 //!
 //! Generated folders, for every font and casing of the phrase, configured
 //! corner theme (of the icon), color theme and direction:
-//! - `logotype/<direction>/[<item data>/]<typeface>/<weight>/<casing>/
+//! - `logotype/<direction>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/
 //!   <corner theme>/<color theme>/<palette>` (the direction is the
 //!   logotype's own item data, so it comes first);
 //! - `…/add/background/[<ratio>/]<corner theme>/<same color
@@ -327,9 +327,9 @@ fn logotypes(
 
 			for theme in ColorTheme::list(&settings.color_themes) {
 				let mut folder = vec!["logotype".to_string(), name.clone()];
-				// The logotype's own direction lays out the phrase, so the
-				// phrase's text direction has no folder here.
+				// The phrase's own path: item data, text direction, fonts.
 				folder.extend(phrase.item.iter().cloned());
+				folder.push(phrase.direction.clone());
 				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
 					[corner.folder(), theme.folder(), palette.folder()]
