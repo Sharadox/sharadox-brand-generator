@@ -131,8 +131,18 @@
 			"labeled": {
 				"folder": "labeled",
 				"labels": [
-					{ "text": "Website", "extent": "domain", "side": "top" },
-					{ "text": "Email", "extent": "whole", "side": "bottom" }
+					{
+						"text": "Website",
+						"extent": "domain",
+						"side": "top",
+						"qr": "https://{domain}"
+					},
+					{
+						"text": "Email",
+						"extent": "whole",
+						"side": "bottom",
+						"qr": "mailto:{whole}"
+					}
 				],
 				"typeface": "sans-serif",
 				"weight": "text",
@@ -142,7 +152,21 @@
 				"gap": 8,
 				"padding": 8,
 				"scale": 0.75,
-				"line": { "palette": "middleground", "width": 1, "dash": 2, "gap": 2 },
+				"line": {
+					"palette": "foreground",
+					"opacity": 0.15,
+					"width": 1,
+					"dash": 2,
+					"gap": 2
+				},
+				"qr": {
+					"palette": "foreground",
+					"size": 48,
+					"code": 32,
+					"errorCorrection": "M",
+					"boxRadii": { "square": 0, "rounded": 1.5, "circle": 3 },
+					"moduleRadii": { "square": 0, "rounded": 0.25, "circle": 0.5 }
+				},
 				"radii": { "square": 0, "rounded": 4, "circle": 16 },
 				"colorThemes": ["black", "white"],
 				"exports": { "png": true },
@@ -166,6 +190,7 @@
 		"phrase": "name",
 		"palette": "brand",
 		"gap": 8,
+		"addGap": 4,
 		"add": ["description"],
 		"directions": [
 			"left-to-right",

@@ -19,7 +19,7 @@
 //! Phrases added to the logotype (`add`; Sharadox: the descriptions) make
 //! `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same
 //! color theme>/<its palette>` (then their own `add/background/…`): the
-//! phrase is scaled to the logotype's width and placed `g` below it
+//! phrase is scaled to the logotype's width and placed the add gap below it
 //! (`bottom-to-top`: above it). The logotype goes in a group labeled
 //! `logotype`, then the phrase in a group labeled with it, with its own style
 //! properties that differ (the font trio stays together); the guides are the
@@ -354,8 +354,13 @@ fn logotypes(
 							[theme.folder(), added_palette.folder()]
 								.map(String::from),
 						);
-						let layers =
-							add(&alone, name, added, added_palette, gap);
+						let layers = add(
+							&alone,
+							name,
+							added,
+							added_palette,
+							settings.add_gap,
+						);
 						add_documents(&folder, theme, corner, &layers);
 					}
 				}

@@ -10,6 +10,7 @@ name = "sharadox-brand-generator"
 path = "source/main.rs"
 
 [dependencies]
+qrcode = { version = "0.15.0", default-features = false }
 roxmltree = "0.20"
 rustybuzz = "0.20"
 serde = { version = "1.0.229", features = ["derive"] }

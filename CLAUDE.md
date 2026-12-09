@@ -168,7 +168,7 @@ name used must be defined, or the run stops. Sharadox has no
 | `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                                         |
 | `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                                    |
 | `phrases`      | per phrase (optional `labeled`, see `labeled.rs`): text `directions`, typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds` |
-| `logotype`     | optional: phrase, palette, gap, `add` (phrases added below), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`)            |
+| `logotype`     | optional: phrase, palette, gap, `addGap`, `add` (phrases added below), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`)  |
 | `characters`   | `exports` of the characters (their variants follow the phrases)                                                                                              |
 
 `exports`: `png` (`index.png`; never on light/dark themes), `sizes` (extra
@@ -192,9 +192,10 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 - Email address: `email/address/…`, `sans-serif`, `interactive` weight,
   `lowercase` (as typed), `black`, `white`, `foreground`; every background
   corner theme and canvas. Also `labeled` (`email/address/labeled/…`):
-  "Website" over the domain, "Email" under the whole address (see
-  `labeled.rs`).
-- Logotype: the icon + the name, gap 8, `brand`; adds the descriptions
+  "Website" over the domain, "Email" under the whole address, each label being a
+  QR code in a chip-styled box (`https://{domain}`, `mailto:{whole}`; see
+  `labeled.rs`, which uses the `qrcode` crate).
+- Logotype: the icon + the name, gap 8, `brand`; adds the descriptions 4 below
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
   the icon (`square` + its own corner theme's), every canvas.
@@ -272,7 +273,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   - Added phrases (`add`, Sharadox: the descriptions; user rules,
     2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same color theme>/<its palette>`,
     then their own `add/background/…`. The phrase is scaled to the
-    logotype's width (`scale(wl / wp)`) and placed the gap below it
+    logotype's width (`scale(wl / wp)`) and placed `addGap` (4) below it
     (`bottom-to-top`: above it). `index`: the logotype's layer style; a `g`
     labeled `logotype` (translated in `bottom-to-top`), then a `g` labeled
     with the phrase, `translate(0 y) scale(s)`, with its own style
