@@ -80,7 +80,7 @@ What a run does:
 3. **Deletes and rebuilds** the folders it owns: `GENERATED` in `main.rs`
    (`icon`, `logotype`, `background`, `text/separator`), every configured phrase
    (`name`, `description`), the output of every input folder, and every
-   character folder (a single character, or `full-stop`). Never hand-edit
+   character folder (a single character, or a named one: `full-stop`, `at-sign`). Never hand-edit
    files in them; change the generator, the configuration or the input
    instead.
 4. Writes `inkscape.svg` (tokens become the color theme's hex) and
@@ -128,6 +128,7 @@ run. Inputs are the `add/template` version (artwork and guides visible).
 | background     | `background/square/<black\|white>/background/add/template/inkscape.svg` | the default (padded canvas filled with background) |
 | name           | `name/index.txt` (`Sharadox`)                                           | no name                                            |
 | descriptions   | `description/<language>/index.txt`, one folder per language             | no description                                     |
+| email address  | `email/address/index.txt`                                               | no email address                                   |
 | text separator | `text/separator/index/index.txt`                                        | the configured `separator` (`·`)                   |
 
 - Sharadox does **not** pass a background input (user rule: don't pass an
@@ -188,6 +189,9 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   `black`, `white`, `brand`; every background corner theme and canvas.
 - Description: `sans-serif`, `text` weight, `uppercase`, `black`, `white`,
   `middleground`; no backgrounds.
+- Email address: `email/address/…`, `sans-serif`, `interactive` weight,
+  `lowercase` (as typed), `black`, `white`, `foreground`; every background
+  corner theme and canvas.
 - Logotype: the icon + the name, gap 8, `brand`; adds the descriptions
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
@@ -232,7 +236,8 @@ Sharadox's current choices (user rules, 2026-12-08), all in
     rule, 2026-12-09); only the directions used are generated.
     A letter folder is the lowercase letter (folders `S` and `s` would clash
     on case-insensitive file systems); the casing folder picks the case.
-    `full-stop` has no casing folder; spaces have no ink and no asset.
+    Characters that cannot be a folder name are named (`NAMED` in `text.rs`:
+    `.` = `full-stop`, `@` = `at-sign`) and have no casing folder; spaces have no ink and no asset.
     Characters get **no background compositions**. Characters no longer
     needed anywhere are **deleted**.
   - Layout: glyphs are shaped with the font's kerning by `rustybuzz` (the
