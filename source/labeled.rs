@@ -317,11 +317,15 @@ pub fn generate(
 	let translate = |x: f64, y: f64| {
 		format!("translate({} {})", number(x + dx), number(y + dy))
 	};
-	let line_style = style(&[
+	let mut line_style = vec![
 		("fill", "none".to_string()),
 		("stroke", Palette::named(&settings.line.palette).token()),
-		("stroke-width", number(settings.line.width)),
-	]);
+	];
+	if let Some(opacity) = settings.line.opacity {
+		line_style.push(("stroke-opacity", number(opacity)));
+	}
+	line_style.push(("stroke-width", number(settings.line.width)));
+	let line_style = style(&line_style);
 	let palette = Palette::named(&settings.palette);
 	let mut result = Vec::new();
 	for (corner_name, &radius) in &settings.radii {

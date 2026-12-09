@@ -327,7 +327,8 @@ pub struct QrSettings {
 	pub code: f64,
 	/// `L`, `M`, `Q` or `H`.
 	pub error_correction: String,
-	/// The box corner radius per corner theme (none: sharp).
+	/// The box corner radius per corner theme (none: sharp). Sharadox: the
+	/// icon's 0, 1 and 2 on 32, scaled to the box.
 	pub box_radii: BTreeMap<String, f64>,
 	/// The radius of the code's outer corners per corner theme, as a
 	/// fraction of a module (none: sharp).
@@ -338,6 +339,9 @@ pub struct QrSettings {
 #[serde(deny_unknown_fields)]
 pub struct LineSettings {
 	pub palette: String,
+	/// The stroke opacity (none: opaque).
+	#[serde(default)]
+	pub opacity: Option<f64>,
 	pub width: f64,
 	/// The dash length, and the gap the dashes are spaced closest to.
 	pub dash: f64,

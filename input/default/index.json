@@ -152,13 +152,19 @@
 				"gap": 8,
 				"padding": 8,
 				"scale": 0.75,
-				"line": { "palette": "middleground", "width": 1, "dash": 2, "gap": 2 },
+				"line": {
+					"palette": "foreground",
+					"opacity": 0.15,
+					"width": 1,
+					"dash": 2,
+					"gap": 2
+				},
 				"qr": {
 					"palette": "foreground",
 					"size": 48,
 					"code": 32,
 					"errorCorrection": "M",
-					"boxRadii": { "square": 0, "rounded": 4, "circle": 24 },
+					"boxRadii": { "square": 0, "rounded": 1.5, "circle": 3 },
 					"moduleRadii": { "square": 0, "rounded": 0.25, "circle": 0.5 }
 				},
 				"radii": { "square": 0, "rounded": 4, "circle": 16 },
