@@ -251,6 +251,9 @@ pub struct LogotypeSettings {
 	pub palette: String,
 	/// The space between the icon and the phrase.
 	pub gap: f64,
+	/// The space between the logotype and an added phrase (Sharadox: half
+	/// the gap).
+	pub add_gap: f64,
 	/// Phrases added to the logotype (`add/<phrase>`, below it), scaled to
 	/// its width, in their own palettes.
 	#[serde(default)]
