@@ -10,7 +10,8 @@
 //!   on every background) and the descriptions (`sans-serif`, `text` weight,
 //!   `uppercase`, `middleground`, on no background).
 //! - characters, made as needed: every character a phrase writes, in the
-//!   variants that phrase uses, at `<character>/<typeface>/<weight>/
+//!   variants that phrase uses (its text directions included), at
+//!   `<character>/<text direction>/<typeface>/<weight>/
 //!   [<lowercase | uppercase>]/<color theme>/<palette>`, with no background
 //!   compositions. A letter folder is the lowercase letter (`a`), and the
 //!   casing folder picks `a` or `A`; the full stop (`full-stop`) has no
@@ -305,7 +306,8 @@ pub fn generate(
 					label,
 				};
 
-			let mut needed: Vec<(char, ColorTheme, Palette)> = Vec::new();
+			let mut needed: Vec<(char, &'static str, ColorTheme, Palette)> =
+				Vec::new();
 			for phrase in phrases.iter().filter(|phrase| {
 				Typeface::list(&phrase.settings.typefaces).contains(&typeface)
 					&& Weight::list(&phrase.settings.weights).contains(&weight)
@@ -339,10 +341,17 @@ pub fn generate(
 						}
 					}
 					for glyph in layout.glyphs.iter().rev() {
-						for &(theme, palette) in &written {
-							let key = (glyph.character, theme, palette);
-							if !needed.contains(&key) {
-								needed.push(key);
+						for direction in &settings.directions {
+							for &(theme, palette) in &written {
+								let key = (
+									glyph.character,
+									direction.as_str(),
+									theme,
+									palette,
+								);
+								if !needed.contains(&key) {
+									needed.push(key);
+								}
 							}
 						}
 						let drawn = self::character(&font, glyph.character);
@@ -417,17 +426,19 @@ pub fn generate(
 			}
 
 			// Characters, as needed by the phrases above.
-			let mut characters: Vec<char> = Vec::new();
-			for &(character, ..) in &needed {
-				if !characters.contains(&character) {
-					characters.push(character);
+			let mut characters: Vec<(char, &str)> = Vec::new();
+			for &(character, direction, ..) in &needed {
+				if !characters.contains(&(character, direction)) {
+					characters.push((character, direction));
 				}
 			}
-			for character in characters {
+			for (character, direction) in characters {
 				let variants: Vec<(ColorTheme, Palette)> = needed
 					.iter()
-					.filter(|(other, ..)| *other == character)
-					.map(|&(_, theme, palette)| (theme, palette))
+					.filter(|(other, other_direction, ..)| {
+						*other == character && *other_direction == direction
+					})
+					.map(|&(_, _, theme, palette)| (theme, palette))
 					.collect();
 				let (name_folder, casing) = character_folder(character);
 				if !character_folders.contains(&name_folder) {
@@ -435,6 +446,7 @@ pub fn generate(
 				}
 				let mut folder = vec![
 					name_folder,
+					direction.to_string(),
 					typeface.folder().to_string(),
 					weight.folder().to_string(),
 				];
