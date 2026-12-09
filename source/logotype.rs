@@ -17,7 +17,7 @@
 //!   as the wider one; the narrower one is centered horizontally.
 //!
 //! Phrases added to the logotype (`add`; Sharadox: the descriptions) make
-//! `…/<palette>/add/<phrase>/[<item data>/]<typeface>/<weight>/<casing>/<same
+//! `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same
 //! color theme>/<its palette>` (then their own `add/background/…`): the
 //! phrase is scaled to the logotype's width and placed `g` below it
 //! (`bottom-to-top`: above it). The logotype goes in a group labeled
@@ -54,9 +54,12 @@ pub const DIRECTIONS: [&str; 4] = [
 /// A phrase, drawn at one font and casing (see `text.rs`).
 pub struct Phrase {
 	pub settings: &'static PhraseSettings,
-	/// The folders after the phrase name: `[<item data>/]<typeface>/<weight>/
-	/// <casing>`.
-	pub folder: Vec<String>,
+	/// The item data folders (`english`), if any.
+	pub item: Vec<String>,
+	/// The text direction (`left-to-right`).
+	pub direction: String,
+	/// `<typeface>/<weight>/<casing>`.
+	pub fonts: Vec<String>,
 	pub typeface: Typeface,
 	pub weight: Weight,
 	pub width: f64,
@@ -324,7 +327,10 @@ fn logotypes(
 
 			for theme in ColorTheme::list(&settings.color_themes) {
 				let mut folder = vec!["logotype".to_string(), name.clone()];
-				folder.extend(phrase.folder.iter().cloned());
+				// The logotype's own direction lays out the phrase, so the
+				// phrase's text direction has no folder here.
+				folder.extend(phrase.item.iter().cloned());
+				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
 					[corner.folder(), theme.folder(), palette.folder()]
 						.map(String::from),
@@ -339,7 +345,11 @@ fn logotypes(
 					{
 						let mut folder = folder.clone();
 						folder.extend(["add", added.label()].map(String::from));
-						folder.extend(added.folder.iter().cloned());
+						// The added phrase's own path, text direction
+						// included.
+						folder.extend(added.item.iter().cloned());
+						folder.push(added.direction.clone());
+						folder.extend(added.fonts.iter().cloned());
 						folder.extend(
 							[theme.folder(), added_palette.folder()]
 								.map(String::from),

@@ -166,7 +166,7 @@ name used must be defined, or the run stops. Sharadox has no
 | `separator`    | default text separator (`·`)                                                                                                                      |
 | `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                              |
 | `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                         |
-| `phrases`      | per phrase: typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`                                                |
+| `phrases`      | per phrase: text `directions`, typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`                             |
 | `logotype`     | optional: phrase, palette, gap, `add` (phrases added below), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`) |
 | `characters`   | `exports` of the characters (their variants follow the phrases)                                                                                   |
 
@@ -222,7 +222,13 @@ Sharadox's current choices (user rules, 2026-12-08), all in
     space on each side: `·`.
   - Characters are **made as needed**: every character a phrase writes, only
     in the variants that phrase uses (typeface, weight, color theme, palette),
-    at `<character>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`.
+    at `<character>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`
+    (no text direction).
+  - Phrases: `<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`.
+    The text direction (`directions` per phrase; only `left-to-right` is
+    drawn so far, the configuration refuses others) is a folder even with
+    one value, so the paths never change when more arrive (user rule,
+    2026-12-09). The name inside the logotype has no text direction folder.
     A letter folder is the lowercase letter (folders `S` and `s` would clash
     on case-insensitive file systems); the casing folder picks the case.
     `full-stop` has no casing folder; spaces have no ink and no asset.
@@ -256,7 +262,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
     icon's guides in a `g` labeled `icon` (each translated like its
     artwork), then the `border` of the whole logotype.
   - Added phrases (`add`, Sharadox: the descriptions; user rules,
-    2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<typeface>/<weight>/<casing>/<same color theme>/<its palette>`,
+    2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same color theme>/<its palette>`,
     then their own `add/background/…`. The phrase is scaled to the
     logotype's width (`scale(wl / wp)`) and placed the gap below it
     (`bottom-to-top`: above it). `index`: the logotype's layer style; a `g`

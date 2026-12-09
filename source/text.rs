@@ -3,8 +3,8 @@
 //! Generated folders:
 //! - phrases, as configured (`phrases` in `config.rs`), read from
 //!   `input/<phrase>/index.txt` or `input/<phrase>/<item data>/index.txt`
-//!   (one per language): `<phrase>/[<item data>/]<typeface>/<weight>/<casing>/<color
-//!   theme>/<palette>`, plus their configured compositions
+//!   (one per language): `<phrase>/[<item data>/]<text direction>/<typeface>/
+//!   <weight>/<casing>/<color theme>/<palette>`, plus their configured compositions
 //!   (`add/background/…`). The input `index.txt` is copied to the output.
 //!   Sharadox: the name (`sans-serif`, `emphasis` weight and casing, `brand`,
 //!   on every background) and the descriptions (`sans-serif`, `text` weight,
@@ -384,30 +384,35 @@ pub fn generate(
 					let fonts =
 						[typeface.folder(), weight.folder(), casing.folder()]
 							.map(String::from);
-					if logotype.is_some_and(|logotype| {
-						logotype.phrase == settings.name
-							|| logotype.add.contains(&settings.name)
-					}) {
-						let mut folder = phrase.folder[1..].to_vec();
+					// Only left-to-right text is drawn so far (checked by
+					// the configuration), so every direction shares the layout.
+					for direction in &settings.directions {
+						if logotype.is_some_and(|logotype| {
+							logotype.phrase == settings.name
+								|| logotype.add.contains(&settings.name)
+						}) {
+							drawn.push(crate::logotype::Phrase {
+								settings,
+								item: phrase.folder[1..].to_vec(),
+								direction: direction.clone(),
+								fonts: fonts.to_vec(),
+								typeface,
+								weight,
+								width: layout.width,
+								index: index.clone(),
+							});
+						}
+						let mut folder = phrase.folder.clone();
+						folder.push(direction.clone());
 						folder.extend(fonts.clone());
-						drawn.push(crate::logotype::Phrase {
-							settings,
-							folder,
-							typeface,
-							weight,
-							width: layout.width,
-							index: index.clone(),
-						});
+						asset(layout.width, index.clone(), label).add(
+							&folder,
+							&variants,
+							&settings.backgrounds,
+							&settings.exports,
+							&mut documents,
+						);
 					}
-					let mut folder = phrase.folder.clone();
-					folder.extend(fonts);
-					asset(layout.width, index, label).add(
-						&folder,
-						&variants,
-						&settings.backgrounds,
-						&settings.exports,
-						&mut documents,
-					);
 				}
 			}
 
