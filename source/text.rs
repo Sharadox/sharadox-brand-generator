@@ -14,7 +14,7 @@
 //!   `<character>/<text direction>/<typeface>/<weight>/
 //!   [<lowercase | uppercase>]/<color theme>/<palette>`, with no background
 //!   compositions. A letter folder is the lowercase letter (`a`), and the
-//!   casing folder picks `a` or `A`; the full stop (`full-stop`) has no
+//!   casing folder picks `a` or `A`; named characters (`full-stop`, `at-sign`) have no
 //!   casing. Spaces have no ink and no asset. Characters no longer needed
 //!   are deleted.
 //!
@@ -44,10 +44,21 @@ pub struct Output {
 	pub folders: Vec<String>,
 }
 
+/// Characters without a case, named by their folder (a character cannot
+/// always be a folder name).
+const NAMED: [(char, &str); 2] = [('.', "full-stop"), ('@', "at-sign")];
+
+fn named(character: char) -> Option<&'static str> {
+	NAMED
+		.iter()
+		.find(|(other, _)| *other == character)
+		.map(|(_, name)| *name)
+}
+
 /// The folder of a character and its casing folder, if it has one.
 fn character_folder(character: char) -> (String, Option<&'static str>) {
-	if character == '.' {
-		return ("full-stop".to_string(), None);
+	if let Some(name) = named(character) {
+		return (name.to_string(), None);
 	}
 	assert!(
 		character.is_alphabetic(),
@@ -63,10 +74,7 @@ fn character_folder(character: char) -> (String, Option<&'static str>) {
 
 /// The label of a character's path and text.
 fn character_label(character: char) -> String {
-	match character {
-		'.' => "full-stop".to_string(),
-		_ => character.to_string(),
-	}
+	named(character).map_or_else(|| character.to_string(), String::from)
 }
 
 pub fn layer_style(
@@ -256,10 +264,10 @@ pub fn phrases(inputs: &Path) -> Vec<Phrase> {
 }
 
 /// Whether a folder in `source/` holds a character asset: a single
-/// character, or a named one (`full-stop`). Every run deletes them all and
+/// character, or a named one (`full-stop`, `at-sign`). Every run deletes them all and
 /// makes only the characters still needed, so unused ones disappear.
 pub fn is_character_folder(name: &str) -> bool {
-	name.chars().count() == 1 || name == "full-stop"
+	name.chars().count() == 1 || NAMED.iter().any(|(_, other)| *other == name)
 }
 
 /// `icon` is the icon input, for the logotype (none: no logotype).
