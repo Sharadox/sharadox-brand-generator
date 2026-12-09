@@ -315,32 +315,23 @@ pub struct LabelSettings {
 	pub qr: Option<String>,
 }
 
-/// The QR code boxes of labels.
+/// The QR code labels: a box styled like a chip, with the code inside.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct QrSettings {
-	/// The box (and tip) palette.
+	/// The palette of the code (its dark modules).
 	pub palette: String,
-	/// The palette of the dark modules.
-	pub code_palette: String,
-	/// The size of one module.
-	pub module: f64,
-	/// The light margin inside the box, in modules.
-	pub quiet_zone: f64,
+	/// The side of the box.
+	pub size: f64,
+	/// The side of the code, centered in the box.
+	pub code: f64,
 	/// `L`, `M`, `Q` or `H`.
 	pub error_correction: String,
-	/// The space between the chip and the tip.
-	pub gap: f64,
-	pub tip: TipSettings,
 	/// The box corner radius per corner theme (none: sharp).
-	pub radii: BTreeMap<String, f64>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TipSettings {
-	pub width: f64,
-	pub height: f64,
+	pub box_radii: BTreeMap<String, f64>,
+	/// The radius of the code's outer corners per corner theme, as a
+	/// fraction of a module (none: sharp).
+	pub module_radii: BTreeMap<String, f64>,
 }
 
 #[derive(Deserialize)]
@@ -528,15 +519,18 @@ impl Configuration {
 					known(
 						"palette",
 						palettes.clone(),
-						&[qr.palette.clone(), qr.code_palette.clone()],
+						std::slice::from_ref(&qr.palette),
 					);
 					known(
 						"QR error correction",
 						vec!["L", "M", "Q", "H"],
 						std::slice::from_ref(&qr.error_correction),
 					);
-					let radii: Vec<String> = qr.radii.keys().cloned().collect();
-					known("corner theme", corners.clone(), &radii);
+					for radii in [&qr.box_radii, &qr.module_radii] {
+						let radii: Vec<String> =
+							radii.keys().cloned().collect();
+						known("corner theme", corners.clone(), &radii);
+					}
 				}
 				backgrounds(&labeled.backgrounds);
 			}

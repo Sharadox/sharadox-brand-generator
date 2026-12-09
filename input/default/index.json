@@ -155,13 +155,11 @@
 				"line": { "palette": "middleground", "width": 1, "dash": 2, "gap": 2 },
 				"qr": {
 					"palette": "foreground",
-					"codePalette": "background",
-					"module": 2,
-					"quietZone": 2,
+					"size": 48,
+					"code": 32,
 					"errorCorrection": "M",
-					"gap": 4,
-					"tip": { "width": 8, "height": 4 },
-					"radii": { "square": 0, "rounded": 4, "circle": 8 }
+					"boxRadii": { "square": 0, "rounded": 4, "circle": 24 },
+					"moduleRadii": { "square": 0, "rounded": 0.25, "circle": 0.5 }
 				},
 				"radii": { "square": 0, "rounded": 4, "circle": 16 },
 				"colorThemes": ["black", "white"],

@@ -180,6 +180,15 @@ struct Corner {
 	sweep: u8,
 }
 
+/// Rounds every external corner of a path of `M x y L x y … Z` polygons
+/// (filled even-odd) by `radius` (see [`CornerTheme::artwork`]).
+pub fn round(d: &str, radius: f64) -> String {
+	if radius == 0.0 {
+		return d.to_string();
+	}
+	rounded_path(d, radius)
+}
+
 fn rounded_path(d: &str, radius: f64) -> String {
 	let polygons = polygons(d);
 	let mut parts: Vec<String> = Vec::new();

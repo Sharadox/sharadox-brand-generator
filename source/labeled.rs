@@ -28,14 +28,16 @@
 //! fill opacity (none: no fill) and bordered with it at the configured
 //! border opacity.
 //!
-//! A label can have a QR code (`qr`, a template with `{whole}` and
-//! `{domain}`; Sharadox: `https://{domain}` over "Website",
-//! `mailto:{whole}` under "Email"): a square box in the label palette, past
-//! the chip (by `qr.gap`), with a tip pointing at the chip, holding the
-//! code's dark modules in the code palette (Sharadox: the background color)
-//! with a quiet zone. Every code uses the same QR version (the largest one
-//! needed), so the boxes match. The box corners use the configured radius of
-//! the corner theme.
+//! A label can be a QR code instead of text (`qr`, a template with
+//! `{whole}` and `{domain}`; Sharadox: `https://{domain}` over "Website",
+//! `mailto:{whole}` under "Email"): a square box styled like a chip
+//! (`qr.size`, outlined, radius per corner theme), with the code inside it
+//! (`qr.code` square, in `qr.palette`). The code's dark modules are traced
+//! into outlines (modules touching only at a corner stay apart), and their
+//! outer corners are rounded by the corner theme: a fraction of a module
+//! (`qr.moduleRadii`; Sharadox: rounded ¼, like radius 1 on a 4-unit square;
+//! circle ½, like radius 2: lone modules become dots). Every code uses the
+//! same QR version (the largest one needed), so the codes match.
 //!
 //! The `index` layer takes the phrase's style: the phrase in a group labeled
 //! with it, then one group per label (`<label>-label`: `line`, `chip`,
@@ -44,8 +46,8 @@
 
 use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
-use crate::config::{LabeledSettings, QrSettings};
-use crate::corner::CornerTheme;
+use crate::config::LabeledSettings;
+use crate::corner::{CornerTheme, round};
 use crate::font::{Font, LINE_HEIGHT, Layout, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
@@ -103,22 +105,20 @@ fn extent(phrase: &Phrase, name: &str) -> (f64, f64) {
 /// One label, placed with the text box at (0, 0).
 struct Label {
 	line: String,
-	chip: (f64, f64, f64),
+	/// x, y, width and height of the chip (or the QR box).
+	chip: (f64, f64, f64, f64),
 	label: String,
-	index: Vec<Node>,
-	qr: Option<Qr>,
+	/// The text, or the QR code.
+	content: Content,
 }
 
-/// A QR code box: a square in the label palette with a tip pointing at the
-/// chip, and the code's dark modules in the code palette.
-struct Qr {
-	/// x, y and side of the box.
-	square: (f64, f64, f64),
-	/// The tip polygon (its base runs into the box, so no seam shows).
-	tip: Vec<(f64, f64)>,
-	/// The dark modules, as horizontal runs: x, y, width (one module tall).
-	runs: Vec<(f64, f64, f64)>,
-	module: f64,
+enum Content {
+	Text(Vec<Node>),
+	/// The code's outlines (x, y of the code square; module size).
+	Qr {
+		outlines: Vec<Vec<(f64, f64)>>,
+		module: f64,
+	},
 }
 
 /// The text after the last `@` (a domain).
@@ -187,10 +187,16 @@ pub fn generate(
 			let middle = (start + end) / 2.0;
 			let reach = edge + out * 2.0 * gap;
 			let layout = text_font.layout(&label.text);
-			// The chip is drawn at its text-line size (32 tall), then scaled.
+			// The chip is drawn at its text-line size (32 tall), then scaled;
+			// a QR label is a square box instead.
 			let scale = settings.scale;
-			let width = layout.width * scale + 2.0 * settings.padding;
-			let chip_height = LINE_HEIGHT * scale;
+			let (width, chip_height) = match (content, qr_settings) {
+				(Some(_), Some(qr)) => (qr.size, qr.size),
+				_ => (
+					layout.width * scale + 2.0 * settings.padding,
+					LINE_HEIGHT * scale,
+				),
+			};
 			let top = if out > 0.0 {
 				reach + gap
 			} else {
@@ -239,65 +245,56 @@ pub fn generate(
 				})
 				.collect::<Vec<_>>()
 				.join(" ");
-			let qr = content.as_ref().map(|content| {
-				let settings = qr_settings.expect("a label QR needs `qr`");
-				let code = QrCode::with_version(
-					content,
-					version.expect("a QR version"),
-					level,
-				)
-				.expect("the QR content does not fit the QR version");
-				let modules = code.width();
-				let (module, quiet) = (settings.module, settings.quiet_zone);
-				let side = (modules as f64 + 2.0 * quiet) * module;
-				let (tip_width, tip_height) =
-					(settings.tip.width, settings.tip.height);
-				let chip_edge = if out > 0.0 { top + chip_height } else { top };
-				let apex = chip_edge + out * settings.gap;
-				let base = apex + out * tip_height;
-				let box_y = if out > 0.0 { base } else { base - side };
-				let colors = code.to_colors();
-				let mut runs = Vec::new();
-				for row in 0..modules {
-					let mut column = 0;
-					while column < modules {
-						if colors[row * modules + column] == Color::Dark {
-							let first = column;
-							while column < modules
-								&& colors[row * modules + column] == Color::Dark
-							{
-								column += 1;
-							}
-							runs.push((
-								middle - side / 2.0
-									+ (quiet + first as f64) * module,
-								box_y + (quiet + row as f64) * module,
-								(column - first) as f64 * module,
-							));
-						} else {
-							column += 1;
-						}
+			let content = match content {
+				None => Content::Text(written(
+					&text_font,
+					&layout,
+					&label.text,
+					&label.text,
+				)),
+				Some(content) => {
+					let settings = qr_settings.expect("a label QR needs `qr`");
+					let code = QrCode::with_version(
+						content,
+						version.expect("a QR version"),
+						level,
+					)
+					.expect("the QR content does not fit the QR version");
+					let modules = code.width();
+					let module = settings.code / modules as f64;
+					let origin = (
+						middle - settings.code / 2.0,
+						top + (settings.size - settings.code) / 2.0,
+					);
+					let dark: Vec<bool> = code
+						.to_colors()
+						.into_iter()
+						.map(|color| color == Color::Dark)
+						.collect();
+					Content::Qr {
+						outlines: outlines(&dark, modules)
+							.into_iter()
+							.map(|outline| {
+								outline
+									.into_iter()
+									.map(|(column, row)| {
+										(
+											origin.0 + column as f64 * module,
+											origin.1 + row as f64 * module,
+										)
+									})
+									.collect()
+							})
+							.collect(),
+						module,
 					}
 				}
-				Qr {
-					square: (middle - side / 2.0, box_y, side),
-					tip: vec![
-						(middle - tip_width / 2.0, base + out),
-						(middle - tip_width / 2.0, base),
-						(middle, apex),
-						(middle + tip_width / 2.0, base),
-						(middle + tip_width / 2.0, base + out),
-					],
-					runs,
-					module,
-				}
-			});
+			};
 			Label {
 				line,
-				chip: (middle - width / 2.0, top, width),
+				chip: (middle - width / 2.0, top, width, chip_height),
 				label: label.text.to_lowercase(),
-				index: written(&text_font, &layout, &label.text, &label.text),
-				qr,
+				content,
 			}
 		})
 		.collect();
@@ -309,18 +306,11 @@ pub fn generate(
 	let mut up = 0.0_f64;
 	let mut down = LINE_HEIGHT;
 	for label in &labels {
-		let (x, y, width) = label.chip;
+		let (x, y, width, height) = label.chip;
 		left = left.min(x - half);
 		right = right.max(x + width + half);
 		up = up.min(y - half);
-		down = down.max(y + LINE_HEIGHT * settings.scale + half);
-		if let Some(qr) = &label.qr {
-			let (x, y, side) = qr.square;
-			left = left.min(x);
-			right = right.max(x + side);
-			up = up.min(y);
-			down = down.max(y + side);
-		}
+		down = down.max(y + height + half);
 	}
 	let (dx, dy) = (-left, -up);
 	let (width, height) = (right - left, down - up);
@@ -401,84 +391,150 @@ pub fn generate(
 					.children(guides(phrase.layout.width)),
 			];
 			for label in &labels {
-				let (x, y, chip_width) = label.chip;
+				let (x, y, chip_width, chip_height) = label.chip;
 				let scale = settings.scale;
 				let scaled = |x: f64, y: f64| {
 					format!("{} scale({})", translate(x, y), number(scale))
 				};
-				let mut text = Node::new("g")
-					.attribute("transform", scaled(x + settings.padding, y));
-				if !text_style.is_empty() {
-					text = text.attribute("style", style(&text_style));
-				}
-				index.push(
-					Node::new("g")
-						.attribute(
-							"inkscape:label",
-							format!("{}-label", label.label),
-						)
-						.children([
-							Node::new("path")
-								.attribute("d", shift(&label.line, dx, dy))
-								.attribute("style", line_style.clone())
-								.attribute("inkscape:label", "line"),
-							Node::new("rect")
-								.attribute("x", number(x + dx))
-								.attribute("y", number(y + dy))
-								.attribute("width", number(chip_width))
+				let line = Node::new("path")
+					.attribute("d", shift(&label.line, dx, dy))
+					.attribute("style", line_style.clone())
+					.attribute("inkscape:label", "line");
+				let chip = |radius: f64, name: &str| {
+					Node::new("rect")
+						.attribute("x", number(x + dx))
+						.attribute("y", number(y + dy))
+						.attribute("width", number(chip_width))
+						.attribute("height", number(chip_height))
+						.attribute("rx", number(radius))
+						.attribute("ry", number(radius))
+						.attribute("style", style(&chip_style))
+						.attribute("inkscape:label", name)
+				};
+				let group = Node::new("g").attribute(
+					"inkscape:label",
+					format!("{}-label", label.label),
+				);
+				match &label.content {
+					Content::Text(nodes) => {
+						let mut text = Node::new("g").attribute(
+							"transform",
+							scaled(x + settings.padding, y),
+						);
+						if !text_style.is_empty() {
+							text = text.attribute("style", style(&text_style));
+						}
+						index.push(
+							group.children([
+								line,
+								chip(radius * scale, "chip"),
+								text.attribute("inkscape:label", "text")
+									.children(nodes.clone()),
+							]),
+						);
+						// The chip guides, at the text-line size, scaled;
+						// the stroke stays 0.05 on screen.
+						template.push(
+							Node::new("g")
+								.attribute("transform", scaled(x, y))
 								.attribute(
-									"height",
-									number(LINE_HEIGHT * scale),
+									"style",
+									style(&[(
+										"stroke-width",
+										number(0.05 / scale),
+									)]),
 								)
-								.attribute("rx", number(radius * scale))
-								.attribute("ry", number(radius * scale))
-								.attribute("style", style(&chip_style))
-								.attribute("inkscape:label", "chip"),
-							text.attribute("inkscape:label", "text")
-								.children(label.index.clone()),
-						])
-						.children(label.qr.as_ref().map(|qr| {
-							qr_node(
-								qr,
-								corner_name,
-								qr_settings,
-								phrase_palette,
-								dx,
-								dy,
-							)
-						})),
-				);
-				if let Some(qr) = &label.qr {
-					let (x, y, side) = qr.square;
-					template.push(
-						Node::new("rect")
-							.attribute("x", number(x + dx))
-							.attribute("y", number(y + dy))
-							.attribute("width", number(side))
-							.attribute("height", number(side))
-							.attribute("rx", "0")
-							.attribute("ry", "0")
-							.attribute(
-								"inkscape:label",
-								format!("{}-qr", label.label),
-							),
-					);
+								.attribute(
+									"inkscape:label",
+									format!("{}-label", label.label),
+								)
+								.children(guides(chip_width / scale)),
+						);
+					}
+					Content::Qr { outlines, module } => {
+						let qr = qr_settings.expect("a label QR needs `qr`");
+						let fraction = qr
+							.module_radii
+							.get(corner_name)
+							.copied()
+							.unwrap_or(0.0);
+						let code = round(
+							&outlines
+								.iter()
+								.map(|outline| {
+									outline
+										.iter()
+										.enumerate()
+										.map(|(index, &(x, y))| {
+											format!(
+												"{} {} {}",
+												if index == 0 {
+													"M"
+												} else {
+													"L"
+												},
+												number(x + dx),
+												number(y + dy)
+											)
+										})
+										.collect::<Vec<_>>()
+										.join(" ")
+										+ " Z"
+								})
+								.collect::<Vec<_>>()
+								.join(" "),
+							fraction * module,
+						);
+						let palette = Palette::named(&qr.palette);
+						let mut code_node =
+							Node::new("path").attribute("d", code);
+						if palette != phrase_palette {
+							code_node = code_node.attribute(
+								"style",
+								style(&[("fill", palette.token())]),
+							);
+						}
+						let box_radius = qr
+							.box_radii
+							.get(corner_name)
+							.copied()
+							.unwrap_or(0.0);
+						index.push(group.children([
+							line,
+							chip(box_radius, "box"),
+							code_node.attribute("inkscape:label", "code"),
+						]));
+						let inset = (qr.size - qr.code) / 2.0;
+						template.push(
+							Node::new("g")
+								.attribute(
+									"inkscape:label",
+									format!("{}-label", label.label),
+								)
+								.children([
+									Node::new("rect")
+										.attribute("x", number(x + dx))
+										.attribute("y", number(y + dy))
+										.attribute("width", number(chip_width))
+										.attribute(
+											"height",
+											number(chip_height),
+										)
+										.attribute("rx", number(box_radius))
+										.attribute("ry", number(box_radius))
+										.attribute("inkscape:label", "box"),
+									Node::new("rect")
+										.attribute("x", number(x + inset + dx))
+										.attribute("y", number(y + inset + dy))
+										.attribute("width", number(qr.code))
+										.attribute("height", number(qr.code))
+										.attribute("rx", "0")
+										.attribute("ry", "0")
+										.attribute("inkscape:label", "code"),
+								]),
+						);
+					}
 				}
-				// The chip guides, at the text-line size, scaled; the
-				// stroke stays 0.05 on screen.
-				template.push(
-					Node::new("g")
-						.attribute("transform", scaled(x, y))
-						.attribute(
-							"style",
-							style(&[("stroke-width", number(0.05 / scale))]),
-						)
-						.attribute(
-							"inkscape:label",
-							format!("{}-label", label.label),
-						)
-						.children(guides(chip_width / scale)),
-				);
 			}
 			template.push(
 				Node::new("rect")
@@ -542,78 +598,87 @@ pub fn generate(
 	result
 }
 
-/// A QR code box: the square (rounded by the corner theme's configured
-/// radius), the tip, then the code.
-fn qr_node(
-	qr: &Qr,
-	corner: &str,
-	settings: Option<&'static QrSettings>,
-	phrase_palette: Palette,
-	dx: f64,
-	dy: f64,
-) -> Node {
-	let settings = settings.expect("a label QR needs `qr`");
-	let radius = settings.radii.get(corner).copied().unwrap_or(0.0);
-	let (x, y, side) = qr.square;
-	let point =
-		|(x, y): (f64, f64)| format!("{} {}", number(x + dx), number(y + dy));
-	let tip = qr
-		.tip
-		.iter()
-		.enumerate()
-		.map(|(index, &position)| {
-			format!(
-				"{} {}",
-				if index == 0 { "M" } else { "L" },
-				point(position)
-			)
-		})
-		.collect::<Vec<_>>()
-		.join(" ")
-		+ " Z";
-	let code = qr
-		.runs
-		.iter()
-		.map(|&(x, y, width)| {
-			format!(
-				"M {} H {} V {} H {} Z",
-				point((x, y)),
-				number(x + width + dx),
-				number(y + qr.module + dy),
-				number(x + dx),
-			)
-		})
-		.collect::<Vec<_>>()
-		.join(" ");
-	// The box takes the layer fill unless its palette differs.
-	let palette = Palette::named(&settings.palette);
-	let mut group = Node::new("g");
-	if palette != phrase_palette {
-		group = group.attribute("style", style(&[("fill", palette.token())]));
+/// The outlines of the dark modules of a `size`×`size` grid (row by row),
+/// in module units, each a closed polygon without repeated or collinear
+/// points. Outer edges run clockwise (y down) and holes the other way, so
+/// the even-odd rule fills them right. Modules that touch only at a corner
+/// stay apart: at such a point the outline turns toward its own module.
+fn outlines(dark: &[bool], size: usize) -> Vec<Vec<(i64, i64)>> {
+	let at = |column: i64, row: i64| {
+		column >= 0
+			&& row >= 0
+			&& (column as usize) < size
+			&& (row as usize) < size
+			&& dark[row as usize * size + column as usize]
+	};
+	// Every module edge that is not shared with another dark module, as
+	// (from, to), clockwise around its module.
+	let mut edges: Vec<((i64, i64), (i64, i64))> = Vec::new();
+	for row in 0..size as i64 {
+		for column in 0..size as i64 {
+			if !at(column, row) {
+				continue;
+			}
+			let (x, y) = (column, row);
+			if !at(column, row - 1) {
+				edges.push(((x, y), (x + 1, y)));
+			}
+			if !at(column + 1, row) {
+				edges.push(((x + 1, y), (x + 1, y + 1)));
+			}
+			if !at(column, row + 1) {
+				edges.push(((x + 1, y + 1), (x, y + 1)));
+			}
+			if !at(column - 1, row) {
+				edges.push(((x, y + 1), (x, y)));
+			}
+		}
 	}
-	group.attribute("inkscape:label", "qr").children([
-		Node::new("rect")
-			.attribute("x", number(x + dx))
-			.attribute("y", number(y + dy))
-			.attribute("width", number(side))
-			.attribute("height", number(side))
-			.attribute("rx", number(radius))
-			.attribute("ry", number(radius))
-			.attribute("inkscape:label", "box"),
-		Node::new("path")
-			.attribute("d", tip)
-			.attribute("inkscape:label", "tip"),
-		Node::new("path")
-			.attribute("d", code)
-			.attribute(
-				"style",
-				style(&[(
-					"fill",
-					Palette::named(&settings.code_palette).token(),
-				)]),
-			)
-			.attribute("inkscape:label", "code"),
-	])
+	let mut used = vec![false; edges.len()];
+	let mut result = Vec::new();
+	for first in 0..edges.len() {
+		if used[first] {
+			continue;
+		}
+		let mut points = vec![edges[first].0];
+		let mut current = first;
+		loop {
+			used[current] = true;
+			let (from, to) = edges[current];
+			let direction = (to.0 - from.0, to.1 - from.1);
+			// Turn right (toward the module) first, then straight, then left.
+			let right = (-direction.1, direction.0);
+			let left = (direction.1, -direction.0);
+			let next = [right, direction, left].iter().find_map(|turn| {
+				edges.iter().enumerate().position(|(index, &(start, end))| {
+					!used[index]
+						&& start == to
+						&& (end.0 - start.0, end.1 - start.1) == *turn
+				})
+			});
+			match next {
+				Some(next) => {
+					points.push(to);
+					current = next;
+				}
+				None => break,
+			}
+		}
+		// Drop points in the middle of a straight run.
+		let count = points.len();
+		let corners: Vec<(i64, i64)> = (0..count)
+			.filter(|&index| {
+				let previous = points[(index + count - 1) % count];
+				let point = points[index];
+				let next = points[(index + 1) % count];
+				(point.0 - previous.0) * (next.1 - point.1)
+					!= (point.1 - previous.1) * (next.0 - point.0)
+			})
+			.map(|index| points[index])
+			.collect();
+		result.push(corners);
+	}
+	result
 }
 
 /// How a straight run of the line ends: with a full dash of its own

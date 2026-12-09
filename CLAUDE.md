@@ -192,9 +192,9 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 - Email address: `email/address/…`, `sans-serif`, `interactive` weight,
   `lowercase` (as typed), `black`, `white`, `foreground`; every background
   corner theme and canvas. Also `labeled` (`email/address/labeled/…`):
-  "Website" over the domain, "Email" under the whole address, each with a QR
-  code box (`https://{domain}`, `mailto:{whole}`; see `labeled.rs`, which
-  uses the `qrcode` crate).
+  "Website" over the domain, "Email" under the whole address, each label being a
+  QR code in a chip-styled box (`https://{domain}`, `mailto:{whole}`; see
+  `labeled.rs`, which uses the `qrcode` crate).
 - Logotype: the icon + the name, gap 8, `brand`; adds the descriptions
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
