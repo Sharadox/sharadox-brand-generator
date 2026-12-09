@@ -83,6 +83,7 @@
 	"phrases": [
 		{
 			"name": "name",
+			"directions": ["left-to-right"],
 			"typefaces": ["sans-serif"],
 			"weights": ["emphasis"],
 			"casings": ["emphasis"],
@@ -101,6 +102,7 @@
 		},
 		{
 			"name": "description",
+			"directions": ["left-to-right"],
 			"typefaces": ["sans-serif"],
 			"weights": ["text"],
 			"casings": ["uppercase"],
@@ -113,6 +115,7 @@
 		"phrase": "name",
 		"palette": "brand",
 		"gap": 8,
+		"add": ["description"],
 		"directions": [
 			"left-to-right",
 			"right-to-left",
