@@ -28,6 +28,17 @@
 //! fill opacity (none: no fill) and bordered with it at the configured
 //! border opacity.
 //!
+//! A label can be a QR code instead of text (`qr`, a template with
+//! `{whole}` and `{domain}`; Sharadox: `https://{domain}` over "Website",
+//! `mailto:{whole}` under "Email"): a square box styled like a chip
+//! (`qr.size`, outlined, radius per corner theme), with the code inside it
+//! (`qr.code` square, in `qr.palette`). The code's dark modules are traced
+//! into outlines (modules touching only at a corner stay apart), and their
+//! outer corners are rounded by the corner theme: a fraction of a module
+//! (`qr.moduleRadii`; Sharadox: rounded ¼, like radius 1 on a 4-unit square;
+//! circle ½, like radius 2: lone modules become dots). Every code uses the
+//! same QR version (the largest one needed), so the codes match.
+//!
 //! The `index` layer takes the phrase's style: the phrase in a group labeled
 //! with it, then one group per label (`<label>-label`: `line`, `chip`,
 //! `text`). The guides: the phrase's, each chip's (as a text line), then the
@@ -36,13 +47,14 @@
 use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
 use crate::config::LabeledSettings;
-use crate::corner::CornerTheme;
+use crate::corner::{CornerTheme, round};
 use crate::font::{Font, LINE_HEIGHT, Layout, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
 use crate::text::{guides, layer_style, written};
 use crate::theme::{ColorTheme, Palette};
+use qrcode::{Color, EcLevel, QrCode};
 
 /// The phrase, drawn at one text direction, font and casing.
 pub struct Phrase<'a> {
@@ -93,9 +105,35 @@ fn extent(phrase: &Phrase, name: &str) -> (f64, f64) {
 /// One label, placed with the text box at (0, 0).
 struct Label {
 	line: String,
-	chip: (f64, f64, f64),
+	/// x, y, width and height of the chip (or the QR box).
+	chip: (f64, f64, f64, f64),
 	label: String,
-	index: Vec<Node>,
+	/// The text, or the QR code.
+	content: Content,
+}
+
+enum Content {
+	Text(Vec<Node>),
+	/// The code's outlines (x, y of the code square; module size).
+	Qr {
+		outlines: Vec<Vec<(f64, f64)>>,
+		module: f64,
+	},
+}
+
+/// The text after the last `@` (a domain).
+fn domain(text: &str) -> &str {
+	text.rsplit_once('@').map_or(text, |(_, domain)| domain)
+}
+
+fn error_correction(name: &str) -> EcLevel {
+	match name {
+		"L" => EcLevel::L,
+		"M" => EcLevel::M,
+		"Q" => EcLevel::Q,
+		"H" => EcLevel::H,
+		other => panic!("unknown QR error correction `{other}`"),
+	}
 }
 
 pub fn generate(
@@ -104,6 +142,32 @@ pub fn generate(
 	background: &Input,
 ) -> Vec<Document> {
 	let gap = settings.gap;
+	// The QR codes: their contents, all at the same version (the largest
+	// any of them needs), so every box has the same size.
+	let contents: Vec<Option<String>> = settings
+		.labels
+		.iter()
+		.map(|label| {
+			label.qr.as_ref().map(|template| {
+				template
+					.replace("{whole}", phrase.text)
+					.replace("{domain}", domain(phrase.text))
+			})
+		})
+		.collect();
+	let qr_settings = settings.qr.as_ref();
+	let level = qr_settings
+		.map(|qr| error_correction(&qr.error_correction))
+		.unwrap_or(EcLevel::M);
+	let version = contents
+		.iter()
+		.flatten()
+		.map(|content| {
+			QrCode::with_error_correction_level(content, level)
+				.expect("the QR content does not fit a QR code")
+				.version()
+		})
+		.max_by_key(|version| version.width());
 	let text_font = Font::load(
 		Typeface::named(&settings.typeface),
 		Weight::named(&settings.weight),
@@ -111,7 +175,8 @@ pub fn generate(
 	let labels: Vec<Label> = settings
 		.labels
 		.iter()
-		.map(|label| {
+		.zip(&contents)
+		.map(|(label, content)| {
 			let (start, end) = extent(phrase, &label.extent);
 			let (edge, out) = match label.side.as_str() {
 				"bottom" => (LINE_HEIGHT, 1.0),
@@ -122,10 +187,16 @@ pub fn generate(
 			let middle = (start + end) / 2.0;
 			let reach = edge + out * 2.0 * gap;
 			let layout = text_font.layout(&label.text);
-			// The chip is drawn at its text-line size (32 tall), then scaled.
+			// The chip is drawn at its text-line size (32 tall), then scaled;
+			// a QR label is a square box instead.
 			let scale = settings.scale;
-			let width = layout.width * scale + 2.0 * settings.padding;
-			let chip_height = LINE_HEIGHT * scale;
+			let (width, chip_height) = match (content, qr_settings) {
+				(Some(_), Some(qr)) => (qr.size, qr.size),
+				_ => (
+					layout.width * scale + 2.0 * settings.padding,
+					LINE_HEIGHT * scale,
+				),
+			};
 			let top = if out > 0.0 {
 				reach + gap
 			} else {
@@ -174,11 +245,56 @@ pub fn generate(
 				})
 				.collect::<Vec<_>>()
 				.join(" ");
+			let content = match content {
+				None => Content::Text(written(
+					&text_font,
+					&layout,
+					&label.text,
+					&label.text,
+				)),
+				Some(content) => {
+					let settings = qr_settings.expect("a label QR needs `qr`");
+					let code = QrCode::with_version(
+						content,
+						version.expect("a QR version"),
+						level,
+					)
+					.expect("the QR content does not fit the QR version");
+					let modules = code.width();
+					let module = settings.code / modules as f64;
+					let origin = (
+						middle - settings.code / 2.0,
+						top + (settings.size - settings.code) / 2.0,
+					);
+					let dark: Vec<bool> = code
+						.to_colors()
+						.into_iter()
+						.map(|color| color == Color::Dark)
+						.collect();
+					Content::Qr {
+						outlines: outlines(&dark, modules)
+							.into_iter()
+							.map(|outline| {
+								outline
+									.into_iter()
+									.map(|(column, row)| {
+										(
+											origin.0 + column as f64 * module,
+											origin.1 + row as f64 * module,
+										)
+									})
+									.collect()
+							})
+							.collect(),
+						module,
+					}
+				}
+			};
 			Label {
 				line,
-				chip: (middle - width / 2.0, top, width),
+				chip: (middle - width / 2.0, top, width, chip_height),
 				label: label.text.to_lowercase(),
-				index: written(&text_font, &layout, &label.text, &label.text),
+				content,
 			}
 		})
 		.collect();
@@ -190,22 +306,26 @@ pub fn generate(
 	let mut up = 0.0_f64;
 	let mut down = LINE_HEIGHT;
 	for label in &labels {
-		let (x, y, width) = label.chip;
+		let (x, y, width, height) = label.chip;
 		left = left.min(x - half);
 		right = right.max(x + width + half);
 		up = up.min(y - half);
-		down = down.max(y + LINE_HEIGHT * settings.scale + half);
+		down = down.max(y + height + half);
 	}
 	let (dx, dy) = (-left, -up);
 	let (width, height) = (right - left, down - up);
 	let translate = |x: f64, y: f64| {
 		format!("translate({} {})", number(x + dx), number(y + dy))
 	};
-	let line_style = style(&[
+	let mut line_style = vec![
 		("fill", "none".to_string()),
 		("stroke", Palette::named(&settings.line.palette).token()),
-		("stroke-width", number(settings.line.width)),
-	]);
+	];
+	if let Some(opacity) = settings.line.opacity {
+		line_style.push(("stroke-opacity", number(opacity)));
+	}
+	line_style.push(("stroke-width", number(settings.line.width)));
+	let line_style = style(&line_style);
 	let palette = Palette::named(&settings.palette);
 	let mut result = Vec::new();
 	for (corner_name, &radius) in &settings.radii {
@@ -275,58 +395,150 @@ pub fn generate(
 					.children(guides(phrase.layout.width)),
 			];
 			for label in &labels {
-				let (x, y, chip_width) = label.chip;
+				let (x, y, chip_width, chip_height) = label.chip;
 				let scale = settings.scale;
 				let scaled = |x: f64, y: f64| {
 					format!("{} scale({})", translate(x, y), number(scale))
 				};
-				let mut text = Node::new("g")
-					.attribute("transform", scaled(x + settings.padding, y));
-				if !text_style.is_empty() {
-					text = text.attribute("style", style(&text_style));
-				}
-				index.push(
-					Node::new("g")
-						.attribute(
-							"inkscape:label",
-							format!("{}-label", label.label),
-						)
-						.children([
-							Node::new("path")
-								.attribute("d", shift(&label.line, dx, dy))
-								.attribute("style", line_style.clone())
-								.attribute("inkscape:label", "line"),
-							Node::new("rect")
-								.attribute("x", number(x + dx))
-								.attribute("y", number(y + dy))
-								.attribute("width", number(chip_width))
+				let line = Node::new("path")
+					.attribute("d", shift(&label.line, dx, dy))
+					.attribute("style", line_style.clone())
+					.attribute("inkscape:label", "line");
+				let chip = |radius: f64, name: &str| {
+					Node::new("rect")
+						.attribute("x", number(x + dx))
+						.attribute("y", number(y + dy))
+						.attribute("width", number(chip_width))
+						.attribute("height", number(chip_height))
+						.attribute("rx", number(radius))
+						.attribute("ry", number(radius))
+						.attribute("style", style(&chip_style))
+						.attribute("inkscape:label", name)
+				};
+				let group = Node::new("g").attribute(
+					"inkscape:label",
+					format!("{}-label", label.label),
+				);
+				match &label.content {
+					Content::Text(nodes) => {
+						let mut text = Node::new("g").attribute(
+							"transform",
+							scaled(x + settings.padding, y),
+						);
+						if !text_style.is_empty() {
+							text = text.attribute("style", style(&text_style));
+						}
+						index.push(
+							group.children([
+								line,
+								chip(radius * scale, "chip"),
+								text.attribute("inkscape:label", "text")
+									.children(nodes.clone()),
+							]),
+						);
+						// The chip guides, at the text-line size, scaled;
+						// the stroke stays 0.05 on screen.
+						template.push(
+							Node::new("g")
+								.attribute("transform", scaled(x, y))
 								.attribute(
-									"height",
-									number(LINE_HEIGHT * scale),
+									"style",
+									style(&[(
+										"stroke-width",
+										number(0.05 / scale),
+									)]),
 								)
-								.attribute("rx", number(radius * scale))
-								.attribute("ry", number(radius * scale))
-								.attribute("style", style(&chip_style))
-								.attribute("inkscape:label", "chip"),
-							text.attribute("inkscape:label", "text")
-								.children(label.index.clone()),
-						]),
-				);
-				// The chip guides, at the text-line size, scaled; the
-				// stroke stays 0.05 on screen.
-				template.push(
-					Node::new("g")
-						.attribute("transform", scaled(x, y))
-						.attribute(
-							"style",
-							style(&[("stroke-width", number(0.05 / scale))]),
-						)
-						.attribute(
-							"inkscape:label",
-							format!("{}-label", label.label),
-						)
-						.children(guides(chip_width / scale)),
-				);
+								.attribute(
+									"inkscape:label",
+									format!("{}-label", label.label),
+								)
+								.children(guides(chip_width / scale)),
+						);
+					}
+					Content::Qr { outlines, module } => {
+						let qr = qr_settings.expect("a label QR needs `qr`");
+						let fraction = qr
+							.module_radii
+							.get(corner_name)
+							.copied()
+							.unwrap_or(0.0);
+						let code = round(
+							&outlines
+								.iter()
+								.map(|outline| {
+									outline
+										.iter()
+										.enumerate()
+										.map(|(index, &(x, y))| {
+											format!(
+												"{} {} {}",
+												if index == 0 {
+													"M"
+												} else {
+													"L"
+												},
+												number(x + dx),
+												number(y + dy)
+											)
+										})
+										.collect::<Vec<_>>()
+										.join(" ")
+										+ " Z"
+								})
+								.collect::<Vec<_>>()
+								.join(" "),
+							fraction * module,
+						);
+						let palette = Palette::named(&qr.palette);
+						let mut code_node =
+							Node::new("path").attribute("d", code);
+						if palette != phrase_palette {
+							code_node = code_node.attribute(
+								"style",
+								style(&[("fill", palette.token())]),
+							);
+						}
+						let box_radius = qr
+							.box_radii
+							.get(corner_name)
+							.copied()
+							.unwrap_or(0.0);
+						index.push(group.children([
+							line,
+							chip(box_radius, "box"),
+							code_node.attribute("inkscape:label", "code"),
+						]));
+						let inset = (qr.size - qr.code) / 2.0;
+						template.push(
+							Node::new("g")
+								.attribute(
+									"inkscape:label",
+									format!("{}-label", label.label),
+								)
+								.children([
+									Node::new("rect")
+										.attribute("x", number(x + dx))
+										.attribute("y", number(y + dy))
+										.attribute("width", number(chip_width))
+										.attribute(
+											"height",
+											number(chip_height),
+										)
+										.attribute("rx", number(box_radius))
+										.attribute("ry", number(box_radius))
+										.attribute("inkscape:label", "box"),
+									Node::new("rect")
+										.attribute("x", number(x + inset + dx))
+										.attribute("y", number(y + inset + dy))
+										.attribute("width", number(qr.code))
+										.attribute("height", number(qr.code))
+										.attribute("rx", "0")
+										.attribute("ry", "0")
+										.attribute("inkscape:label", "code"),
+								]),
+						);
+					}
+				}
 			}
 			template.push(
 				Node::new("rect")
@@ -386,6 +598,89 @@ pub fn generate(
 				}
 			}
 		}
+	}
+	result
+}
+
+/// The outlines of the dark modules of a `size`×`size` grid (row by row),
+/// in module units, each a closed polygon without repeated or collinear
+/// points. Outer edges run clockwise (y down) and holes the other way, so
+/// the even-odd rule fills them right. Modules that touch only at a corner
+/// stay apart: at such a point the outline turns toward its own module.
+fn outlines(dark: &[bool], size: usize) -> Vec<Vec<(i64, i64)>> {
+	let at = |column: i64, row: i64| {
+		column >= 0
+			&& row >= 0
+			&& (column as usize) < size
+			&& (row as usize) < size
+			&& dark[row as usize * size + column as usize]
+	};
+	// Every module edge that is not shared with another dark module, as
+	// (from, to), clockwise around its module.
+	let mut edges: Vec<((i64, i64), (i64, i64))> = Vec::new();
+	for row in 0..size as i64 {
+		for column in 0..size as i64 {
+			if !at(column, row) {
+				continue;
+			}
+			let (x, y) = (column, row);
+			if !at(column, row - 1) {
+				edges.push(((x, y), (x + 1, y)));
+			}
+			if !at(column + 1, row) {
+				edges.push(((x + 1, y), (x + 1, y + 1)));
+			}
+			if !at(column, row + 1) {
+				edges.push(((x + 1, y + 1), (x, y + 1)));
+			}
+			if !at(column - 1, row) {
+				edges.push(((x, y + 1), (x, y)));
+			}
+		}
+	}
+	let mut used = vec![false; edges.len()];
+	let mut result = Vec::new();
+	for first in 0..edges.len() {
+		if used[first] {
+			continue;
+		}
+		let mut points = vec![edges[first].0];
+		let mut current = first;
+		loop {
+			used[current] = true;
+			let (from, to) = edges[current];
+			let direction = (to.0 - from.0, to.1 - from.1);
+			// Turn right (toward the module) first, then straight, then left.
+			let right = (-direction.1, direction.0);
+			let left = (direction.1, -direction.0);
+			let next = [right, direction, left].iter().find_map(|turn| {
+				edges.iter().enumerate().position(|(index, &(start, end))| {
+					!used[index]
+						&& start == to
+						&& (end.0 - start.0, end.1 - start.1) == *turn
+				})
+			});
+			match next {
+				Some(next) => {
+					points.push(to);
+					current = next;
+				}
+				None => break,
+			}
+		}
+		// Drop points in the middle of a straight run.
+		let count = points.len();
+		let corners: Vec<(i64, i64)> = (0..count)
+			.filter(|&index| {
+				let previous = points[(index + count - 1) % count];
+				let point = points[index];
+				let next = points[(index + 1) % count];
+				(point.0 - previous.0) * (next.1 - point.1)
+					!= (point.1 - previous.1) * (next.0 - point.0)
+			})
+			.map(|index| points[index])
+			.collect();
+		result.push(corners);
 	}
 	result
 }

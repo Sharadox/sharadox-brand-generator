@@ -290,6 +290,9 @@ pub struct LabeledSettings {
 	/// The chip size (with its text, padding and radius) against a text line.
 	pub scale: f64,
 	pub line: LineSettings,
+	/// The QR code boxes, for labels with `qr`.
+	#[serde(default)]
+	pub qr: Option<QrSettings>,
 	/// The chip corner radius of each corner theme made.
 	pub radii: BTreeMap<String, f64>,
 	pub color_themes: Vec<String>,
@@ -306,12 +309,39 @@ pub struct LabelSettings {
 	pub extent: String,
 	/// `top` or `bottom`.
 	pub side: String,
+	/// A QR code of this text (`{whole}` = the phrase, `{domain}` = after
+	/// its last `@`), past the chip; see `qr` on the labeled settings.
+	#[serde(default)]
+	pub qr: Option<String>,
+}
+
+/// The QR code labels: a box styled like a chip, with the code inside.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QrSettings {
+	/// The palette of the code (its dark modules).
+	pub palette: String,
+	/// The side of the box.
+	pub size: f64,
+	/// The side of the code, centered in the box.
+	pub code: f64,
+	/// `L`, `M`, `Q` or `H`.
+	pub error_correction: String,
+	/// The box corner radius per corner theme (none: sharp). Sharadox: the
+	/// icon's 0, 1 and 2 on 32, scaled to the box.
+	pub box_radii: BTreeMap<String, f64>,
+	/// The radius of the code's outer corners per corner theme, as a
+	/// fraction of a module (none: sharp).
+	pub module_radii: BTreeMap<String, f64>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LineSettings {
 	pub palette: String,
+	/// The stroke opacity (none: opaque).
+	#[serde(default)]
+	pub opacity: Option<f64>,
 	pub width: f64,
 	/// The dash length, and the gap the dashes are spaced closest to.
 	pub dash: f64,
@@ -488,6 +518,23 @@ impl Configuration {
 						vec!["top", "bottom"],
 						std::slice::from_ref(&label.side),
 					);
+				}
+				if let Some(qr) = &labeled.qr {
+					known(
+						"palette",
+						palettes.clone(),
+						std::slice::from_ref(&qr.palette),
+					);
+					known(
+						"QR error correction",
+						vec!["L", "M", "Q", "H"],
+						std::slice::from_ref(&qr.error_correction),
+					);
+					for radii in [&qr.box_radii, &qr.module_radii] {
+						let radii: Vec<String> =
+							radii.keys().cloned().collect();
+						known("corner theme", corners.clone(), &radii);
+					}
 				}
 				backgrounds(&labeled.backgrounds);
 			}
