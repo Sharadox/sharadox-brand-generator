@@ -225,6 +225,9 @@ pub struct BackgroundSettings {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PhraseSettings {
 	pub name: String,
+	/// The text directions (a folder after the item data). Only
+	/// `left-to-right` is drawn so far.
+	pub directions: Vec<String>,
 	pub typefaces: Vec<String>,
 	pub weights: Vec<String>,
 	pub casings: Vec<String>,
@@ -245,6 +248,10 @@ pub struct LogotypeSettings {
 	pub palette: String,
 	/// The space between the icon and the phrase.
 	pub gap: f64,
+	/// Phrases added to the logotype (`add/<phrase>`, below it), scaled to
+	/// its width, in their own palettes.
+	#[serde(default)]
+	pub add: Vec<String>,
 	/// `left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`.
 	pub directions: Vec<String>,
 	/// The icon's corner themes.
@@ -386,6 +393,7 @@ impl Configuration {
 		known("color theme", themes.clone(), &self.background.color_themes);
 		known("canvas", canvases.clone(), &self.background.canvases);
 		for phrase in &self.phrases {
+			known("text direction", vec!["left-to-right"], &phrase.directions);
 			known("typeface", typefaces.clone(), &phrase.typefaces);
 			known("weight", weights.clone(), &phrase.weights);
 			known("casing", casings.clone(), &phrase.casings);
@@ -399,7 +407,12 @@ impl Configuration {
 				.iter()
 				.map(|phrase| phrase.name.as_str())
 				.collect();
-			known("phrase", phrases, std::slice::from_ref(&logotype.phrase));
+			known(
+				"phrase",
+				phrases.clone(),
+				std::slice::from_ref(&logotype.phrase),
+			);
+			known("phrase", phrases, &logotype.add);
 			known(
 				"palette",
 				palettes.clone(),

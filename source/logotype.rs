@@ -16,6 +16,16 @@
 //! - `top-to-bottom` / `bottom-to-top`: stacked, `hi + g + 32` tall, as wide
 //!   as the wider one; the narrower one is centered horizontally.
 //!
+//! Phrases added to the logotype (`add`; Sharadox: the descriptions) make
+//! `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same
+//! color theme>/<its palette>` (then their own `add/background/…`): the
+//! phrase is scaled to the logotype's width and placed `g` below it
+//! (`bottom-to-top`: above it). The logotype goes in a group labeled
+//! `logotype`, then the phrase in a group labeled with it, with its own style
+//! properties that differ (the font trio stays together); the guides are the
+//! logotype's, then the phrase's (stroke width kept at 0.05 once scaled),
+//! then the border of the whole.
+//!
 //! The `index` layer takes the phrase's style; the phrase comes first (a
 //! group labeled with the phrase), then the icon (its own style properties
 //! that differ, like `fill-rule`, move onto it). The guides are the phrase's,
@@ -24,12 +34,13 @@
 
 use crate::background::composition_folder;
 use crate::compose::{compose, compositions, placed, styled};
-use crate::config::LogotypeSettings;
+use crate::config::{LogotypeSettings, PhraseSettings};
 use crate::corner::CornerTheme;
-use crate::font::LINE_HEIGHT;
+use crate::font::{LINE_HEIGHT, Typeface, Weight};
 use crate::input::Input;
-use crate::node::{Node, number};
+use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
+use crate::text::{guides, layer_style};
 use crate::theme::{ColorTheme, Palette};
 
 /// The directions a logotype can be laid out in.
@@ -40,17 +51,29 @@ pub const DIRECTIONS: [&str; 4] = [
 	"bottom-to-top",
 ];
 
-/// The phrase, drawn at one font and casing (see `text.rs`).
-pub struct Phrase<'a> {
-	/// The folders after `logotype`: `[<item data>/]<typeface>/<weight>/
-	/// <casing>`.
-	pub folder: Vec<String>,
-	pub label: &'a str,
+/// A phrase, drawn at one font and casing (see `text.rs`).
+pub struct Phrase {
+	pub settings: &'static PhraseSettings,
+	/// The item data folders (`english`), if any.
+	pub item: Vec<String>,
+	/// The text direction (`left-to-right`).
+	pub direction: String,
+	/// `<typeface>/<weight>/<casing>`.
+	pub fonts: Vec<String>,
+	pub typeface: Typeface,
+	pub weight: Weight,
 	pub width: f64,
 	pub index: Vec<Node>,
-	pub template: Vec<Node>,
-	/// The phrase's `index` layer style, in the logotype palette.
-	pub style: Vec<(String, String)>,
+}
+
+impl Phrase {
+	fn label(&self) -> &'static str {
+		&self.settings.name
+	}
+
+	fn style(&self, palette: Palette) -> Vec<(String, String)> {
+		layer_style(self.typeface, self.weight, palette)
+	}
 }
 
 fn translate(x: f64, y: f64) -> Option<String> {
@@ -67,15 +90,135 @@ fn group(label: &str, x: f64, y: f64, children: Vec<Node>) -> Node {
 	node.attribute("inkscape:label", label).children(children)
 }
 
+/// Adds a phrase below the logotype (`bottom-to-top`: above it), scaled to
+/// the logotype's width.
+fn add(
+	logotype: &Layers,
+	direction: &str,
+	phrase: &Phrase,
+	palette: Palette,
+	gap: f64,
+) -> Layers {
+	let scale = logotype.width / phrase.width;
+	let phrase_height = LINE_HEIGHT * scale;
+	let (logotype_y, phrase_y) = if direction == "bottom-to-top" {
+		(phrase_height + gap, 0.0)
+	} else {
+		(0.0, logotype.height + gap)
+	};
+	let width = logotype.width;
+	let height = logotype.height + gap + phrase_height;
+	let transform = match translate(0.0, phrase_y) {
+		Some(translate) => format!("{translate} scale({})", number(scale)),
+		None => format!("scale({})", number(scale)),
+	};
+	// The phrase's own properties; the font trio stays together.
+	let phrase_style = phrase.style(palette);
+	let font_differs = phrase_style.iter().any(|property| {
+		property.0.starts_with("font-")
+			&& !logotype.index_style.contains(property)
+	});
+	let own: Vec<(String, String)> = phrase_style
+		.into_iter()
+		.filter(|property| {
+			!logotype.index_style.contains(property)
+				|| (font_differs && property.0.starts_with("font-"))
+		})
+		.collect();
+	let mut phrase_group =
+		Node::new("g").attribute("transform", transform.clone());
+	if !own.is_empty() {
+		phrase_group = phrase_group.attribute("style", style(&own));
+	}
+	let index = vec![
+		group("logotype", 0.0, logotype_y, logotype.index.clone()),
+		phrase_group
+			.attribute("inkscape:label", phrase.label())
+			.children(phrase.index.clone()),
+	];
+	let template = vec![
+		group("logotype", 0.0, logotype_y, logotype.template.clone()),
+		Node::new("g")
+			.attribute("transform", transform)
+			.attribute(
+				"style",
+				style(&[("stroke-width", number(0.05 / scale))]),
+			)
+			.attribute("inkscape:label", phrase.label())
+			.children(guides(phrase.width)),
+		Node::new("rect")
+			.attribute("x", "0")
+			.attribute("y", "0")
+			.attribute("width", number(width))
+			.attribute("height", number(height))
+			.attribute("rx", "0")
+			.attribute("ry", "0")
+			.attribute("inkscape:label", "border"),
+	];
+	Layers {
+		named_view: logotype.named_view.clone(),
+		width,
+		height,
+		index_style: logotype.index_style.clone(),
+		index,
+		guide_stroke_width: logotype.guide_stroke_width.clone(),
+		template,
+	}
+}
+
+/// Every logotype, from the drawn phrases (the logotype's phrase and the
+/// phrases added to it, at every font and casing).
 pub fn generate(
 	settings: &'static LogotypeSettings,
+	phrases: &[Phrase],
+	icon: &Input,
+	background: &Input,
+) -> Vec<Document> {
+	let mut result = Vec::new();
+	for phrase in phrases
+		.iter()
+		.filter(|phrase| phrase.settings.name == settings.phrase)
+	{
+		result.extend(logotypes(settings, phrase, phrases, icon, background));
+	}
+	result
+}
+
+fn logotypes(
+	settings: &'static LogotypeSettings,
 	phrase: &Phrase,
+	phrases: &[Phrase],
 	icon: &Input,
 	background: &Input,
 ) -> Vec<Document> {
 	let palette = Palette::named(&settings.palette);
 	let gap = settings.gap;
+	let phrase_style = phrase.style(palette);
 	let mut result = Vec::new();
+	// Every document of one asset: alone, then on its backgrounds.
+	let mut add_documents = |folder: &[String],
+	                         theme,
+	                         corner,
+	                         layers: &Layers| {
+		result.extend(documents(folder, theme, layers, &settings.exports));
+		for (background_corner, canvas) in
+			compositions(&settings.backgrounds, Some(corner), theme)
+		{
+			let on_background = compose(
+				layers,
+				"logotype",
+				background,
+				canvas,
+				background_corner,
+			);
+			result.extend(documents(
+				&composition_folder(folder, canvas, background_corner, theme),
+				theme,
+				&on_background,
+				&settings.exports,
+			));
+		}
+	};
 	for corner in CornerTheme::list(&settings.corner_themes) {
 		let icon_index = corner.artwork(&icon.index);
 		let icon_template = corner.guides(&icon.template);
@@ -83,7 +226,7 @@ pub fn generate(
 		let own: Vec<(String, String)> = icon
 			.index_style
 			.iter()
-			.filter(|property| !phrase.style.contains(property))
+			.filter(|property| !phrase_style.contains(property))
 			.cloned()
 			.collect();
 		for name in &settings.directions {
@@ -130,7 +273,7 @@ pub fn generate(
 			};
 
 			let mut index = vec![group(
-				phrase.label,
+				phrase.label(),
 				name_at.0,
 				name_at.1,
 				phrase.index.clone(),
@@ -157,10 +300,10 @@ pub fn generate(
 			}
 			let template = vec![
 				group(
-					phrase.label,
+					phrase.label(),
 					name_at.0,
 					name_at.1,
-					phrase.template.clone(),
+					guides(phrase.width),
 				),
 				group("icon", icon_at.0, icon_at.1, icon_template.clone()),
 				Node::new("rect")
@@ -176,7 +319,7 @@ pub fn generate(
 				named_view: icon.named_view.clone(),
 				width,
 				height,
-				index_style: phrase.style.clone(),
+				index_style: phrase_style.clone(),
 				index,
 				guide_stroke_width: "0.05".to_string(),
 				template,
@@ -184,38 +327,37 @@ pub fn generate(
 
 			for theme in ColorTheme::list(&settings.color_themes) {
 				let mut folder = vec!["logotype".to_string(), name.clone()];
-				folder.extend(phrase.folder.iter().cloned());
+				// The logotype's own direction lays out the phrase, so the
+				// phrase's text direction has no folder here.
+				folder.extend(phrase.item.iter().cloned());
+				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
 					[corner.folder(), theme.folder(), palette.folder()]
 						.map(String::from),
 				);
-				result.extend(documents(
-					&folder,
-					theme,
-					&alone,
-					&settings.exports,
-				));
-				for (background_corner, canvas) in
-					compositions(&settings.backgrounds, Some(corner), theme)
-				{
-					let on_background = compose(
-						&alone,
-						"logotype",
-						background,
-						canvas,
-						background_corner,
-					);
-					result.extend(documents(
-						&composition_folder(
-							&folder,
-							canvas,
-							background_corner,
-							theme,
-						),
-						theme,
-						&on_background,
-						&settings.exports,
-					));
+				add_documents(&folder, theme, corner, &alone);
+				for added in phrases.iter().filter(|added| {
+					settings.add.contains(&added.settings.name)
+						&& ColorTheme::list(&added.settings.color_themes)
+							.contains(&theme)
+				}) {
+					for added_palette in Palette::list(&added.settings.palettes)
+					{
+						let mut folder = folder.clone();
+						folder.extend(["add", added.label()].map(String::from));
+						// The added phrase's own path, text direction
+						// included.
+						folder.extend(added.item.iter().cloned());
+						folder.push(added.direction.clone());
+						folder.extend(added.fonts.iter().cloned());
+						folder.extend(
+							[theme.folder(), added_palette.folder()]
+								.map(String::from),
+						);
+						let layers =
+							add(&alone, name, added, added_palette, gap);
+						add_documents(&folder, theme, corner, &layers);
+					}
 				}
 			}
 		}
