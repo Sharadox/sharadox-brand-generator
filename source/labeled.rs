@@ -28,6 +28,15 @@
 //! fill opacity (none: no fill) and bordered with it at the configured
 //! border opacity.
 //!
+//! A label can have a QR code (`qr`, a template with `{whole}` and
+//! `{domain}`; Sharadox: `https://{domain}` over "Website",
+//! `mailto:{whole}` under "Email"): a square box in the label palette, past
+//! the chip (by `qr.gap`), with a tip pointing at the chip, holding the
+//! code's dark modules in the code palette (Sharadox: the background color)
+//! with a quiet zone. Every code uses the same QR version (the largest one
+//! needed), so the boxes match. The box corners use the configured radius of
+//! the corner theme.
+//!
 //! The `index` layer takes the phrase's style: the phrase in a group labeled
 //! with it, then one group per label (`<label>-label`: `line`, `chip`,
 //! `text`). The guides: the phrase's, each chip's (as a text line), then the
@@ -35,7 +44,7 @@
 
 use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
-use crate::config::LabeledSettings;
+use crate::config::{LabeledSettings, QrSettings};
 use crate::corner::CornerTheme;
 use crate::font::{Font, LINE_HEIGHT, Layout, Typeface, Weight};
 use crate::input::Input;
@@ -43,6 +52,7 @@ use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
 use crate::text::{guides, layer_style, written};
 use crate::theme::{ColorTheme, Palette};
+use qrcode::{Color, EcLevel, QrCode};
 
 /// The phrase, drawn at one text direction, font and casing.
 pub struct Phrase<'a> {
@@ -96,6 +106,34 @@ struct Label {
 	chip: (f64, f64, f64),
 	label: String,
 	index: Vec<Node>,
+	qr: Option<Qr>,
+}
+
+/// A QR code box: a square in the label palette with a tip pointing at the
+/// chip, and the code's dark modules in the code palette.
+struct Qr {
+	/// x, y and side of the box.
+	square: (f64, f64, f64),
+	/// The tip polygon (its base runs into the box, so no seam shows).
+	tip: Vec<(f64, f64)>,
+	/// The dark modules, as horizontal runs: x, y, width (one module tall).
+	runs: Vec<(f64, f64, f64)>,
+	module: f64,
+}
+
+/// The text after the last `@` (a domain).
+fn domain(text: &str) -> &str {
+	text.rsplit_once('@').map_or(text, |(_, domain)| domain)
+}
+
+fn error_correction(name: &str) -> EcLevel {
+	match name {
+		"L" => EcLevel::L,
+		"M" => EcLevel::M,
+		"Q" => EcLevel::Q,
+		"H" => EcLevel::H,
+		other => panic!("unknown QR error correction `{other}`"),
+	}
 }
 
 pub fn generate(
@@ -104,6 +142,32 @@ pub fn generate(
 	background: &Input,
 ) -> Vec<Document> {
 	let gap = settings.gap;
+	// The QR codes: their contents, all at the same version (the largest
+	// any of them needs), so every box has the same size.
+	let contents: Vec<Option<String>> = settings
+		.labels
+		.iter()
+		.map(|label| {
+			label.qr.as_ref().map(|template| {
+				template
+					.replace("{whole}", phrase.text)
+					.replace("{domain}", domain(phrase.text))
+			})
+		})
+		.collect();
+	let qr_settings = settings.qr.as_ref();
+	let level = qr_settings
+		.map(|qr| error_correction(&qr.error_correction))
+		.unwrap_or(EcLevel::M);
+	let version = contents
+		.iter()
+		.flatten()
+		.map(|content| {
+			QrCode::with_error_correction_level(content, level)
+				.expect("the QR content does not fit a QR code")
+				.version()
+		})
+		.max_by_key(|version| version.width());
 	let text_font = Font::load(
 		Typeface::named(&settings.typeface),
 		Weight::named(&settings.weight),
@@ -111,7 +175,8 @@ pub fn generate(
 	let labels: Vec<Label> = settings
 		.labels
 		.iter()
-		.map(|label| {
+		.zip(&contents)
+		.map(|(label, content)| {
 			let (start, end) = extent(phrase, &label.extent);
 			let (edge, out) = match label.side.as_str() {
 				"bottom" => (LINE_HEIGHT, 1.0),
@@ -174,11 +239,65 @@ pub fn generate(
 				})
 				.collect::<Vec<_>>()
 				.join(" ");
+			let qr = content.as_ref().map(|content| {
+				let settings = qr_settings.expect("a label QR needs `qr`");
+				let code = QrCode::with_version(
+					content,
+					version.expect("a QR version"),
+					level,
+				)
+				.expect("the QR content does not fit the QR version");
+				let modules = code.width();
+				let (module, quiet) = (settings.module, settings.quiet_zone);
+				let side = (modules as f64 + 2.0 * quiet) * module;
+				let (tip_width, tip_height) =
+					(settings.tip.width, settings.tip.height);
+				let chip_edge = if out > 0.0 { top + chip_height } else { top };
+				let apex = chip_edge + out * settings.gap;
+				let base = apex + out * tip_height;
+				let box_y = if out > 0.0 { base } else { base - side };
+				let colors = code.to_colors();
+				let mut runs = Vec::new();
+				for row in 0..modules {
+					let mut column = 0;
+					while column < modules {
+						if colors[row * modules + column] == Color::Dark {
+							let first = column;
+							while column < modules
+								&& colors[row * modules + column] == Color::Dark
+							{
+								column += 1;
+							}
+							runs.push((
+								middle - side / 2.0
+									+ (quiet + first as f64) * module,
+								box_y + (quiet + row as f64) * module,
+								(column - first) as f64 * module,
+							));
+						} else {
+							column += 1;
+						}
+					}
+				}
+				Qr {
+					square: (middle - side / 2.0, box_y, side),
+					tip: vec![
+						(middle - tip_width / 2.0, base + out),
+						(middle - tip_width / 2.0, base),
+						(middle, apex),
+						(middle + tip_width / 2.0, base),
+						(middle + tip_width / 2.0, base + out),
+					],
+					runs,
+					module,
+				}
+			});
 			Label {
 				line,
 				chip: (middle - width / 2.0, top, width),
 				label: label.text.to_lowercase(),
 				index: written(&text_font, &layout, &label.text, &label.text),
+				qr,
 			}
 		})
 		.collect();
@@ -195,6 +314,13 @@ pub fn generate(
 		right = right.max(x + width + half);
 		up = up.min(y - half);
 		down = down.max(y + LINE_HEIGHT * settings.scale + half);
+		if let Some(qr) = &label.qr {
+			let (x, y, side) = qr.square;
+			left = left.min(x);
+			right = right.max(x + side);
+			up = up.min(y);
+			down = down.max(y + side);
+		}
 	}
 	let (dx, dy) = (-left, -up);
 	let (width, height) = (right - left, down - up);
@@ -310,8 +436,34 @@ pub fn generate(
 								.attribute("inkscape:label", "chip"),
 							text.attribute("inkscape:label", "text")
 								.children(label.index.clone()),
-						]),
+						])
+						.children(label.qr.as_ref().map(|qr| {
+							qr_node(
+								qr,
+								corner_name,
+								qr_settings,
+								phrase_palette,
+								dx,
+								dy,
+							)
+						})),
 				);
+				if let Some(qr) = &label.qr {
+					let (x, y, side) = qr.square;
+					template.push(
+						Node::new("rect")
+							.attribute("x", number(x + dx))
+							.attribute("y", number(y + dy))
+							.attribute("width", number(side))
+							.attribute("height", number(side))
+							.attribute("rx", "0")
+							.attribute("ry", "0")
+							.attribute(
+								"inkscape:label",
+								format!("{}-qr", label.label),
+							),
+					);
+				}
 				// The chip guides, at the text-line size, scaled; the
 				// stroke stays 0.05 on screen.
 				template.push(
@@ -388,6 +540,80 @@ pub fn generate(
 		}
 	}
 	result
+}
+
+/// A QR code box: the square (rounded by the corner theme's configured
+/// radius), the tip, then the code.
+fn qr_node(
+	qr: &Qr,
+	corner: &str,
+	settings: Option<&'static QrSettings>,
+	phrase_palette: Palette,
+	dx: f64,
+	dy: f64,
+) -> Node {
+	let settings = settings.expect("a label QR needs `qr`");
+	let radius = settings.radii.get(corner).copied().unwrap_or(0.0);
+	let (x, y, side) = qr.square;
+	let point =
+		|(x, y): (f64, f64)| format!("{} {}", number(x + dx), number(y + dy));
+	let tip = qr
+		.tip
+		.iter()
+		.enumerate()
+		.map(|(index, &position)| {
+			format!(
+				"{} {}",
+				if index == 0 { "M" } else { "L" },
+				point(position)
+			)
+		})
+		.collect::<Vec<_>>()
+		.join(" ")
+		+ " Z";
+	let code = qr
+		.runs
+		.iter()
+		.map(|&(x, y, width)| {
+			format!(
+				"M {} H {} V {} H {} Z",
+				point((x, y)),
+				number(x + width + dx),
+				number(y + qr.module + dy),
+				number(x + dx),
+			)
+		})
+		.collect::<Vec<_>>()
+		.join(" ");
+	// The box takes the layer fill unless its palette differs.
+	let palette = Palette::named(&settings.palette);
+	let mut group = Node::new("g");
+	if palette != phrase_palette {
+		group = group.attribute("style", style(&[("fill", palette.token())]));
+	}
+	group.attribute("inkscape:label", "qr").children([
+		Node::new("rect")
+			.attribute("x", number(x + dx))
+			.attribute("y", number(y + dy))
+			.attribute("width", number(side))
+			.attribute("height", number(side))
+			.attribute("rx", number(radius))
+			.attribute("ry", number(radius))
+			.attribute("inkscape:label", "box"),
+		Node::new("path")
+			.attribute("d", tip)
+			.attribute("inkscape:label", "tip"),
+		Node::new("path")
+			.attribute("d", code)
+			.attribute(
+				"style",
+				style(&[(
+					"fill",
+					Palette::named(&settings.code_palette).token(),
+				)]),
+			)
+			.attribute("inkscape:label", "code"),
+	])
 }
 
 /// How a straight run of the line ends: with a full dash of its own

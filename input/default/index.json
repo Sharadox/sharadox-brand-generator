@@ -131,8 +131,18 @@
 			"labeled": {
 				"folder": "labeled",
 				"labels": [
-					{ "text": "Website", "extent": "domain", "side": "top" },
-					{ "text": "Email", "extent": "whole", "side": "bottom" }
+					{
+						"text": "Website",
+						"extent": "domain",
+						"side": "top",
+						"qr": "https://{domain}"
+					},
+					{
+						"text": "Email",
+						"extent": "whole",
+						"side": "bottom",
+						"qr": "mailto:{whole}"
+					}
 				],
 				"typeface": "sans-serif",
 				"weight": "text",
@@ -143,6 +153,16 @@
 				"padding": 8,
 				"scale": 0.75,
 				"line": { "palette": "middleground", "width": 1, "dash": 2, "gap": 2 },
+				"qr": {
+					"palette": "foreground",
+					"codePalette": "background",
+					"module": 2,
+					"quietZone": 2,
+					"errorCorrection": "M",
+					"gap": 4,
+					"tip": { "width": 8, "height": 4 },
+					"radii": { "square": 0, "rounded": 4, "circle": 8 }
+				},
 				"radii": { "square": 0, "rounded": 4, "circle": 16 },
 				"colorThemes": ["black", "white"],
 				"exports": { "png": true },

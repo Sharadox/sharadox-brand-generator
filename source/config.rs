@@ -290,6 +290,9 @@ pub struct LabeledSettings {
 	/// The chip size (with its text, padding and radius) against a text line.
 	pub scale: f64,
 	pub line: LineSettings,
+	/// The QR code boxes, for labels with `qr`.
+	#[serde(default)]
+	pub qr: Option<QrSettings>,
 	/// The chip corner radius of each corner theme made.
 	pub radii: BTreeMap<String, f64>,
 	pub color_themes: Vec<String>,
@@ -306,6 +309,38 @@ pub struct LabelSettings {
 	pub extent: String,
 	/// `top` or `bottom`.
 	pub side: String,
+	/// A QR code of this text (`{whole}` = the phrase, `{domain}` = after
+	/// its last `@`), past the chip; see `qr` on the labeled settings.
+	#[serde(default)]
+	pub qr: Option<String>,
+}
+
+/// The QR code boxes of labels.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QrSettings {
+	/// The box (and tip) palette.
+	pub palette: String,
+	/// The palette of the dark modules.
+	pub code_palette: String,
+	/// The size of one module.
+	pub module: f64,
+	/// The light margin inside the box, in modules.
+	pub quiet_zone: f64,
+	/// `L`, `M`, `Q` or `H`.
+	pub error_correction: String,
+	/// The space between the chip and the tip.
+	pub gap: f64,
+	pub tip: TipSettings,
+	/// The box corner radius per corner theme (none: sharp).
+	pub radii: BTreeMap<String, f64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TipSettings {
+	pub width: f64,
+	pub height: f64,
 }
 
 #[derive(Deserialize)]
@@ -488,6 +523,20 @@ impl Configuration {
 						vec!["top", "bottom"],
 						std::slice::from_ref(&label.side),
 					);
+				}
+				if let Some(qr) = &labeled.qr {
+					known(
+						"palette",
+						palettes.clone(),
+						&[qr.palette.clone(), qr.code_palette.clone()],
+					);
+					known(
+						"QR error correction",
+						vec!["L", "M", "Q", "H"],
+						std::slice::from_ref(&qr.error_correction),
+					);
+					let radii: Vec<String> = qr.radii.keys().cloned().collect();
+					known("corner theme", corners.clone(), &radii);
 				}
 				backgrounds(&labeled.backgrounds);
 			}
