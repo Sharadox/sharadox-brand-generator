@@ -23,6 +23,7 @@ mod export;
 mod font;
 mod icon;
 mod input;
+mod labeled;
 mod logotype;
 mod node;
 mod production;

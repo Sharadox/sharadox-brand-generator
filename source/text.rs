@@ -30,7 +30,7 @@ use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
 use crate::config::{self, Backgrounds, Exports, PhraseSettings};
 use crate::font::{
-	BASELINE, Casing, FONT_SIZE, Font, LINE_HEIGHT, Typeface, Weight,
+	BASELINE, Casing, FONT_SIZE, Font, LINE_HEIGHT, Layout, Typeface, Weight,
 };
 use crate::input::Input;
 use crate::node::{Node, number};
@@ -157,6 +157,49 @@ fn character(font: &Font, character: char) -> Character {
 		],
 		width: glyph.ink_width,
 	}
+}
+
+/// A text's artwork, built from the character artwork (each placed where
+/// the layout puts its ink): the hidden letters, then the editable text,
+/// both labeled `label`.
+pub fn written(
+	font: &Font,
+	layout: &Layout,
+	text: &str,
+	label: &str,
+) -> Vec<Node> {
+	let mut letters = Vec::new();
+	for glyph in layout.glyphs.iter().rev() {
+		let drawn = self::character(font, glyph.character);
+		assert!(
+			(drawn.width - glyph.ink_width).abs() < 1e-9,
+			"`{}` is drawn differently inside `{text}`",
+			glyph.character
+		);
+		let mut group = Node::new("g");
+		if glyph.position != 0.0 {
+			group = group.attribute(
+				"transform",
+				format!("translate({} 0)", number(glyph.position)),
+			);
+		}
+		letters.push(
+			group
+				.attribute("inkscape:label", character_label(glyph.character))
+				.children(drawn.nodes),
+		);
+	}
+	vec![
+		Node::new("g")
+			.attribute("style", "display: none")
+			.attribute("inkscape:label", label)
+			.children(letters),
+		Node::new("text")
+			.attribute("x", number(-layout.glyphs[0].bearing))
+			.attribute("y", number(BASELINE))
+			.attribute("inkscape:label", label)
+			.text(text.to_string()),
+	]
 }
 
 /// One text asset at one font: adds its color themes and palettes, and its
@@ -334,7 +377,6 @@ pub fn generate(
 				for casing in Casing::list(&settings.casings) {
 					let text = casing.apply(&phrase.value);
 					let layout = font.layout(&text);
-					let mut letters = Vec::new();
 					// The logotype writes the phrase in its own color themes
 					// and palette.
 					let mut written = variants.clone();
@@ -348,7 +390,7 @@ pub fn generate(
 							}
 						}
 					}
-					for glyph in layout.glyphs.iter().rev() {
+					for glyph in &layout.glyphs {
 						for direction in &settings.directions {
 							for &(theme, palette) in &written {
 								let key = (
@@ -362,42 +404,8 @@ pub fn generate(
 								}
 							}
 						}
-						let drawn = self::character(&font, glyph.character);
-						assert!(
-							(drawn.width - glyph.ink_width).abs() < 1e-9,
-							"`{}` is drawn differently inside `{text}`",
-							glyph.character
-						);
-						let mut group = Node::new("g");
-						if glyph.position != 0.0 {
-							group = group.attribute(
-								"transform",
-								format!(
-									"translate({} 0)",
-									number(glyph.position)
-								),
-							);
-						}
-						letters.push(
-							group
-								.attribute(
-									"inkscape:label",
-									character_label(glyph.character),
-								)
-								.children(drawn.nodes),
-						);
 					}
-					let index = vec![
-						Node::new("g")
-							.attribute("style", "display: none")
-							.attribute("inkscape:label", label)
-							.children(letters),
-						Node::new("text")
-							.attribute("x", number(-layout.glyphs[0].bearing))
-							.attribute("y", number(BASELINE))
-							.attribute("inkscape:label", label)
-							.text(text.clone()),
-					];
+					let index = self::written(&font, &layout, &text, label);
 					let fonts =
 						[typeface.folder(), weight.folder(), casing.folder()]
 							.map(String::from);
@@ -418,6 +426,24 @@ pub fn generate(
 								width: layout.width,
 								index: index.clone(),
 							});
+						}
+						if let Some(labeled) = &settings.labeled {
+							documents.extend(crate::labeled::generate(
+								labeled,
+								&crate::labeled::Phrase {
+									item: &phrase.folder,
+									direction,
+									fonts: &fonts,
+									label,
+									text: &text,
+									layout: &layout,
+									index: &index,
+									typeface,
+									weight,
+									palettes: Palette::list(&settings.palettes),
+								},
+								background,
+							));
 						}
 						let mut folder = phrase.folder.clone();
 						folder.push(direction.clone());

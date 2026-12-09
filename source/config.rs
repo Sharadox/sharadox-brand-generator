@@ -235,6 +235,9 @@ pub struct PhraseSettings {
 	pub palettes: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
+	/// Also drawn with labels (`labeled.rs`).
+	#[serde(default)]
+	pub labeled: Option<LabeledSettings>,
 }
 
 /// The icon with a phrase (Sharadox: the name), in every font and casing of
@@ -259,6 +262,53 @@ pub struct LogotypeSettings {
 	pub color_themes: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
+}
+
+/// A phrase drawn with labels marking extents of it; see `labeled.rs`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LabeledSettings {
+	/// The folder after the phrase's item data (`labeled`).
+	pub folder: String,
+	/// In drawing order.
+	pub labels: Vec<LabelSettings>,
+	/// The label text: typeface, weight and palette (also the chip's
+	/// fill and border).
+	pub typeface: String,
+	pub weight: String,
+	pub palette: String,
+	/// The opacity of the chip fill.
+	pub opacity: f64,
+	pub border_width: f64,
+	/// The space between the text, the line and the chip.
+	pub gap: f64,
+	/// The chip padding on the left and right.
+	pub padding: f64,
+	pub line: LineSettings,
+	/// The chip corner radius of each corner theme made.
+	pub radii: BTreeMap<String, f64>,
+	pub color_themes: Vec<String>,
+	pub exports: Exports,
+	/// The background corner themes per chip corner theme, and canvases.
+	pub backgrounds: Option<Backgrounds>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LabelSettings {
+	pub text: String,
+	/// `whole`, or `domain` (after the last `@`).
+	pub extent: String,
+	/// `top` or `bottom`.
+	pub side: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineSettings {
+	pub palette: String,
+	pub width: f64,
+	pub dasharray: Vec<f64>,
 }
 
 #[derive(Deserialize)]
@@ -400,6 +450,40 @@ impl Configuration {
 			known("color theme", themes.clone(), &phrase.color_themes);
 			known("palette", palettes.clone(), &phrase.palettes);
 			backgrounds(&phrase.backgrounds);
+			if let Some(labeled) = &phrase.labeled {
+				known(
+					"typeface",
+					typefaces.clone(),
+					std::slice::from_ref(&labeled.typeface),
+				);
+				known(
+					"weight",
+					weights.clone(),
+					std::slice::from_ref(&labeled.weight),
+				);
+				known(
+					"palette",
+					palettes.clone(),
+					&[labeled.palette.clone(), labeled.line.palette.clone()],
+				);
+				let radii: Vec<String> =
+					labeled.radii.keys().cloned().collect();
+				known("corner theme", corners.clone(), &radii);
+				known("color theme", themes.clone(), &labeled.color_themes);
+				for label in &labeled.labels {
+					known(
+						"label extent",
+						vec!["whole", "domain"],
+						std::slice::from_ref(&label.extent),
+					);
+					known(
+						"label side",
+						vec!["top", "bottom"],
+						std::slice::from_ref(&label.side),
+					);
+				}
+				backgrounds(&labeled.backgrounds);
+			}
 		}
 		if let Some(logotype) = &self.logotype {
 			let phrases: Vec<&str> = self
