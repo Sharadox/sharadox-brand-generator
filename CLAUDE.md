@@ -151,25 +151,25 @@ objects merge key by key, `null` removes a key, lists and values replace. Every
 name used must be defined, or the run stops. Sharadox has no
 `input/index.json` (its values are the defaults).
 
-| Key            | What it sets (Sharadox's default)                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`        | font folder (`/usr/share/fonts/OTF`; `FONTS` env overrides)                                                                                       |
-| `palettes`     | the color roles (`background`, `foreground`, `brand`, `middleground`)                                                                             |
-| `guide`        | guide color (`#00ffff`)                                                                                                                           |
-| `editor`       | palettes of the Inkscape page and grid (`background`, `foreground`)                                                                               |
-| `colorThemes`  | each with `colors` per palette (`black`, `white`), or a `light`/`dark` pair (`inherit` = `white` + `black`)                                       |
-| `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                     |
-| `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)                                         |
-| `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                                                |
-| `padding`      | padding of the `padded` canvas (16)                                                                                                               |
-| `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920)                                                                  |
-| `png`          | `longestSide` of `index.png` (1080)                                                                                                               |
-| `separator`    | default text separator (`·`)                                                                                                                      |
-| `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                              |
-| `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                         |
-| `phrases`      | per phrase: text `directions`, typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`                             |
-| `logotype`     | optional: phrase, palette, gap, `add` (phrases added below), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`) |
-| `characters`   | `exports` of the characters (their variants follow the phrases)                                                                                   |
+| Key            | What it sets (Sharadox's default)                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fonts`        | font folder (`/usr/share/fonts/OTF`; `FONTS` env overrides)                                                                                                  |
+| `palettes`     | the color roles (`background`, `foreground`, `brand`, `middleground`)                                                                                        |
+| `guide`        | guide color (`#00ffff`)                                                                                                                                      |
+| `editor`       | palettes of the Inkscape page and grid (`background`, `foreground`)                                                                                          |
+| `colorThemes`  | each with `colors` per palette (`black`, `white`), or a `light`/`dark` pair (`inherit` = `white` + `black`)                                                  |
+| `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                                |
+| `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)                                                    |
+| `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                                                           |
+| `padding`      | padding of the `padded` canvas (16)                                                                                                                          |
+| `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920)                                                                             |
+| `png`          | `longestSide` of `index.png` (1080)                                                                                                                          |
+| `separator`    | default text separator (`·`)                                                                                                                                 |
+| `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                                         |
+| `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                                    |
+| `phrases`      | per phrase (optional `labeled`, see `labeled.rs`): text `directions`, typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds` |
+| `logotype`     | optional: phrase, palette, gap, `add` (phrases added below), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`)            |
+| `characters`   | `exports` of the characters (their variants follow the phrases)                                                                                              |
 
 `exports`: `png` (`index.png`; never on light/dark themes), `sizes` (extra
 square PNGs) and `favicon` (sizes packed into `favicon.ico`), the last two on
@@ -191,7 +191,9 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   `middleground`; no backgrounds.
 - Email address: `email/address/…`, `sans-serif`, `interactive` weight,
   `lowercase` (as typed), `black`, `white`, `foreground`; every background
-  corner theme and canvas.
+  corner theme and canvas. Also `labeled` (`email/address/labeled/…`):
+  "Website" over the domain, "Email" under the whole address (see
+  `labeled.rs`).
 - Logotype: the icon + the name, gap 8, `brand`; adds the descriptions
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
