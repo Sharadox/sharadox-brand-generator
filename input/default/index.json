@@ -111,7 +111,7 @@
 			"directions": ["left-to-right"],
 			"typefaces": ["sans-serif"],
 			"weights": ["text"],
-			"casings": ["emphasis"],
+			"casings": ["uppercase"],
 			"colorThemes": ["black", "white"],
 			"palettes": ["foreground"],
 			"exports": { "png": true },
