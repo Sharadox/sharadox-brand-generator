@@ -271,7 +271,7 @@ pub struct LogotypeSettings {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LabeledSettings {
-	/// The folder after the phrase's item data (`labeled`).
+	/// The folder after `add/` on the phrase's path (`qr-code`).
 	pub folder: String,
 	/// In drawing order.
 	pub labels: Vec<LabelSettings>,

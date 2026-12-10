@@ -129,7 +129,7 @@
 				}
 			},
 			"labeled": {
-				"folder": "labeled",
+				"folder": "qr-code",
 				"labels": [
 					{
 						"text": "Website",

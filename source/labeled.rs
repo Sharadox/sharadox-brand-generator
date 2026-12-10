@@ -5,8 +5,10 @@
 //!
 //! Generated folders, for every configured corner theme (of the chips) and
 //! color theme:
-//! - `<phrase>/[<item data>/]<labeled folder>/<text direction>/<typeface>/
-//!   <weight>/<casing>/<corner theme>/<color theme>/<palette>`;
+//! - `<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/
+//!   <color theme>/<palette>/add/<labeled folder>/<corner theme>/<same color
+//!   theme>/<label palette>` (Sharadox: `add/qr-code/…`), like any phrase
+//!   added to an asset;
 //! - `…/add/background/…`, on the configured backgrounds (a list per corner
 //!   theme, like the icon).
 //!
@@ -575,13 +577,22 @@ pub fn generate(
 				template,
 			};
 			for theme in ColorTheme::list(&settings.color_themes) {
+				// The phrase's own path, then the labels added to it, with
+				// their own axes (corner theme, color theme, palette).
 				let mut folder = phrase.item.to_vec();
-				folder.push(settings.folder.clone());
 				folder.push(phrase.direction.to_string());
 				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
-					[corner.folder(), theme.folder(), phrase_palette.folder()]
-						.map(String::from),
+					[
+						theme.folder(),
+						phrase_palette.folder(),
+						"add",
+						&settings.folder,
+						corner.folder(),
+						theme.folder(),
+						palette.folder(),
+					]
+					.map(String::from),
 				);
 				result.extend(documents(
 					&folder,
