@@ -18,8 +18,16 @@
 //!   casing. Spaces have no ink and no asset. Characters no longer needed
 //!   are deleted.
 //!
+//! Text directions (`placement`): `left-to-right` and `right-to-left` are a
+//! line; `top-to-bottom` and `bottom-to-top` stack upright letters in a 32
+//! wide column, one every 22. A phrase's `reversed` setting makes
+//! right-to-left and bottom-to-top follow their direction (first letter on
+//! the right, or at the bottom). A stacked character is one cell: 32 × 32,
+//! centered. Labels (`labeled.rs`) are drawn for `left-to-right` only.
+//!
 //! The canvas of a character or a phrase fits its ink ("fit-content"): from
-//! where the first glyph's ink starts to where the last one's ends, 32 tall.
+//! where the first glyph's ink starts to where the last one's ends, 32 tall
+//! (a line; a stacked column is 32 wide and fits its letters).
 //! Each asset has an editable `<text>` (moved left by the side bearing, so
 //! the ink starts at x = 0, on the baseline y = 24) and, hidden next to it,
 //! the outline `<path>`, which is the production version. A phrase is built
@@ -30,7 +38,8 @@ use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
 use crate::config::{self, Backgrounds, Exports, PhraseSettings};
 use crate::font::{
-	BASELINE, Casing, FONT_SIZE, Font, LINE_HEIGHT, Layout, Typeface, Weight,
+	BASELINE, Casing, FONT_SIZE, Font, LINE_HEIGHT, LINE_INSET, Layout,
+	Typeface, Weight,
 };
 use crate::input::Input;
 use crate::node::{Node, number};
@@ -131,6 +140,115 @@ pub fn guides(width: f64) -> Vec<Node> {
 	]
 }
 
+/// Where each glyph of a layout goes in a text direction: the ink's left
+/// edge and the top of its 32 line, and the canvas.
+///
+/// - `left-to-right`: the layout as shaped, `width × 32`;
+/// - `right-to-left`: the same, read normally; `reversed` (the phrase
+///   setting) mirrors the order, so the first letter is on the right;
+/// - `top-to-bottom`, `bottom-to-top`: upright letters stacked in a column
+///   32 wide (the line height turned), each centered across it, one every
+///   22 (the font size, like CSS upright vertical text): each letter keeps
+///   its own 32 line, so the column is `22 × (letters − 1) + 32` tall, with
+///   the same empty top and bottom parts as a line. `bottom-to-top` reads
+///   like `top-to-bottom`; `reversed` puts the first letter at the bottom.
+pub struct Placement {
+	pub at: Vec<(f64, f64)>,
+	pub width: f64,
+	pub height: f64,
+	pub stacked: bool,
+}
+
+pub const DIRECTIONS: [&str; 4] = [
+	"left-to-right",
+	"right-to-left",
+	"top-to-bottom",
+	"bottom-to-top",
+];
+
+pub fn placement(
+	layout: &Layout,
+	direction: &str,
+	reversed: bool,
+) -> Placement {
+	let glyphs = &layout.glyphs;
+	let count = glyphs.len();
+	match direction {
+		"left-to-right" | "right-to-left" => Placement {
+			at: glyphs
+				.iter()
+				.map(|glyph| {
+					let x = if reversed && direction == "right-to-left" {
+						layout.width - glyph.position - glyph.ink_width
+					} else {
+						glyph.position
+					};
+					(x, 0.0)
+				})
+				.collect(),
+			width: layout.width,
+			height: LINE_HEIGHT,
+			stacked: false,
+		},
+		"top-to-bottom" | "bottom-to-top" => Placement {
+			at: glyphs
+				.iter()
+				.enumerate()
+				.map(|(index, glyph)| {
+					let step = if reversed && direction == "bottom-to-top" {
+						count - 1 - index
+					} else {
+						index
+					};
+					(
+						(LINE_HEIGHT - glyph.ink_width) / 2.0,
+						FONT_SIZE * step as f64,
+					)
+				})
+				.collect(),
+			width: LINE_HEIGHT,
+			height: FONT_SIZE * count.saturating_sub(1) as f64 + LINE_HEIGHT,
+			stacked: true,
+		},
+		other => panic!("unknown text direction `{other}`"),
+	}
+}
+
+/// The guides of a placed text: a line's (`guides`), or, stacked, the
+/// column's center line and border.
+pub fn placed_guides(placement: &Placement) -> Vec<Node> {
+	if !placement.stacked {
+		return guides(placement.width);
+	}
+	let (x, y2) = (number(placement.width / 2.0), number(placement.height));
+	vec![
+		Node::new("g")
+			.attribute("inkscape:label", "column")
+			.children([Node::new("g")
+				.attribute("inkscape:label", "vertical-center")
+				.children([
+					Node::new("line")
+						.attribute("x1", x.clone())
+						.attribute("y1", "0")
+						.attribute("x2", x.clone())
+						.attribute("y2", y2.clone())
+						.attribute("style", "display: none")
+						.attribute("inkscape:label", "index"),
+					Node::new("path")
+						.attribute("d", format!("M {x} 0 L {x} {y2}"))
+						.attribute("inkscape:label", "index"),
+				])]),
+		Node::new("rect")
+			.attribute("x", "0")
+			.attribute("y", "0")
+			.attribute("width", number(placement.width))
+			.attribute("height", number(placement.height))
+			.attribute("rx", "0")
+			.attribute("ry", "0")
+			.attribute("inkscape:label", "border"),
+	]
+}
+
 /// A character's artwork: the hidden outline, then the editable text.
 struct Character {
 	nodes: Vec<Node>,
@@ -168,8 +286,26 @@ pub fn written(
 	text: &str,
 	label: &str,
 ) -> Vec<Node> {
+	written_placed(
+		font,
+		layout,
+		&placement(layout, "left-to-right", false),
+		text,
+		label,
+	)
+}
+
+/// `written`, in a text direction: each letter goes where the placement
+/// puts it; the editable text then positions each character itself.
+pub fn written_placed(
+	font: &Font,
+	layout: &Layout,
+	placement: &Placement,
+	text: &str,
+	label: &str,
+) -> Vec<Node> {
 	let mut letters = Vec::new();
-	for glyph in layout.glyphs.iter().rev() {
+	for (glyph, &(x, y)) in layout.glyphs.iter().zip(&placement.at).rev() {
 		let drawn = self::character(font, glyph.character);
 		assert!(
 			(drawn.width - glyph.ink_width).abs() < 1e-9,
@@ -177,10 +313,10 @@ pub fn written(
 			glyph.character
 		);
 		let mut group = Node::new("g");
-		if glyph.position != 0.0 {
+		if x != 0.0 || y != 0.0 {
 			group = group.attribute(
 				"transform",
-				format!("translate({} 0)", number(glyph.position)),
+				format!("translate({} {})", number(x), number(y)),
 			);
 		}
 		letters.push(
@@ -189,14 +325,46 @@ pub fn written(
 				.children(drawn.nodes),
 		);
 	}
+	let linear = placement
+		.at
+		.iter()
+		.zip(&layout.glyphs)
+		.all(|(&(x, y), glyph)| y == 0.0 && x == glyph.position);
+	let mut editable = if linear {
+		Node::new("text")
+			.attribute("x", number(-layout.glyphs[0].bearing))
+			.attribute("y", number(BASELINE))
+	} else {
+		let list = |values: Vec<f64>| {
+			values.into_iter().map(number).collect::<Vec<_>>().join(" ")
+		};
+		Node::new("text")
+			.attribute(
+				"x",
+				list(
+					layout
+						.glyphs
+						.iter()
+						.zip(&placement.at)
+						.map(|(glyph, &(x, _))| x - glyph.bearing)
+						.collect(),
+				),
+			)
+			.attribute(
+				"y",
+				list(placement.at.iter().map(|&(_, y)| y + BASELINE).collect()),
+			)
+	};
+	// The editable text shows the letters as drawn: no ligatures.
+	if font.joins(text) {
+		editable = editable.attribute("style", "font-variant-ligatures: none");
+	}
 	vec![
 		Node::new("g")
 			.attribute("style", "display: none")
 			.attribute("inkscape:label", label)
 			.children(letters),
-		Node::new("text")
-			.attribute("x", number(-layout.glyphs[0].bearing))
-			.attribute("y", number(BASELINE))
+		editable
 			.attribute("inkscape:label", label)
 			.text(text.to_string()),
 	]
@@ -210,7 +378,10 @@ struct Asset<'a> {
 	typeface: Typeface,
 	weight: Weight,
 	width: f64,
+	height: f64,
 	index: Vec<Node>,
+	/// The guides: a line's, or a stacked column's.
+	template: Vec<Node>,
 	label: &'a str,
 }
 
@@ -229,11 +400,12 @@ impl Asset<'_> {
 			let alone = Layers {
 				named_view: self.named_view.clone(),
 				width: self.width,
-				height: LINE_HEIGHT,
+				height: self.height,
+				inset: (LINE_INSET, LINE_INSET),
 				index_style: layer_style(self.typeface, self.weight, palette),
 				index: self.index.clone(),
 				guide_stroke_width: "0.05".to_string(),
-				template: guides(self.width),
+				template: self.template.clone(),
 			};
 			result.extend(documents(&path, theme, &alone, exports));
 			for (corner, canvas) in compositions(backgrounds, None, theme) {
@@ -346,16 +518,19 @@ pub fn generate(
 				continue;
 			}
 			let font = Font::load(typeface, weight);
-			let asset =
-				|width: f64, index: Vec<Node>, label: &'static str| Asset {
-					named_view,
-					background,
-					typeface,
-					weight,
-					width,
-					index,
-					label,
-				};
+			let asset = |placement: &Placement,
+			             index: Vec<Node>,
+			             label: &'static str| Asset {
+				named_view,
+				background,
+				typeface,
+				weight,
+				width: placement.width,
+				height: placement.height,
+				index,
+				template: placed_guides(placement),
+				label,
+			};
 
 			let mut needed: Vec<(char, &'static str, ColorTheme, Palette)> =
 				Vec::new();
@@ -405,16 +580,20 @@ pub fn generate(
 							}
 						}
 					}
-					let index = self::written(&font, &layout, &text, label);
 					let fonts =
 						[typeface.folder(), weight.folder(), casing.folder()]
 							.map(String::from);
-					// Only left-to-right text is drawn so far (checked by
-					// the configuration), so every direction shares the layout.
 					for direction in &settings.directions {
+						let placement =
+							placement(&layout, direction, settings.reversed);
+						let index = written_placed(
+							&font, &layout, &placement, &text, label,
+						);
 						if logotype.is_some_and(|logotype| {
 							logotype.phrase == settings.name
-								|| logotype.add.contains(&settings.name)
+								|| logotype.add.iter().any(|added| {
+									added.phrase() == settings.name
+								})
 						}) {
 							drawn.push(crate::logotype::Phrase {
 								settings,
@@ -423,11 +602,19 @@ pub fn generate(
 								fonts: fonts.to_vec(),
 								typeface,
 								weight,
-								width: layout.width,
+								width: placement.width,
+								height: placement.height,
+								template: placed_guides(&placement),
 								index: index.clone(),
 							});
 						}
-						if let Some(labeled) = &settings.labeled {
+						// Labels mark extents of a horizontal line read
+						// normally: only left-to-right.
+						if let Some(labeled) = settings
+							.labeled
+							.as_ref()
+							.filter(|_| direction == "left-to-right")
+						{
 							documents.extend(crate::labeled::generate(
 								labeled,
 								&crate::labeled::Phrase {
@@ -448,7 +635,7 @@ pub fn generate(
 						let mut folder = phrase.folder.clone();
 						folder.push(direction.clone());
 						folder.extend(fonts.clone());
-						asset(layout.width, index.clone(), label).add(
+						asset(&placement, index.clone(), label).add(
 							&folder,
 							&variants,
 							&settings.backgrounds,
@@ -485,11 +672,35 @@ pub fn generate(
 					weight.folder().to_string(),
 				];
 				folder.extend(casing.map(String::from));
+				// Stacked, a character is one cell of the column: centered
+				// across it.
 				let drawn = self::character(&font, character);
-				asset(drawn.width, drawn.nodes, "character").add(
+				let placement = placement(
+					&font.layout(&character.to_string()),
+					direction,
+					false,
+				);
+				let (x, _) = placement.at[0];
+				let nodes = if x == 0.0 {
+					drawn.nodes
+				} else {
+					vec![
+						Node::new("g")
+							.attribute(
+								"transform",
+								format!("translate({} 0)", number(x)),
+							)
+							.attribute(
+								"inkscape:label",
+								character_label(character),
+							)
+							.children(drawn.nodes),
+					]
+				};
+				asset(&placement, nodes, "character").add(
 					&folder,
 					&variants,
-					&None,
+					&config::get().characters.backgrounds,
 					character_exports,
 					&mut documents,
 				);

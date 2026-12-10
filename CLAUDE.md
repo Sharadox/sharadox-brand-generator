@@ -151,25 +151,25 @@ objects merge key by key, `null` removes a key, lists and values replace. Every
 name used must be defined, or the run stops. Sharadox has no
 `input/index.json` (its values are the defaults).
 
-| Key            | What it sets (Sharadox's default)                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `fonts`        | font folder (`/usr/share/fonts/OTF`; `FONTS` env overrides)                                                                                                  |
-| `palettes`     | the color roles (`background`, `foreground`, `brand`, `middleground`)                                                                                        |
-| `guide`        | guide color (`#00ffff`)                                                                                                                                      |
-| `editor`       | palettes of the Inkscape page and grid (`background`, `foreground`)                                                                                          |
-| `colorThemes`  | each with `colors` per palette (`black`, `white`), or a `light`/`dark` pair (`inherit` = `white` + `black`)                                                  |
-| `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                                |
-| `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)                                                    |
-| `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                                                           |
-| `padding`      | padding of the `padded` canvas (16)                                                                                                                          |
-| `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920)                                                                             |
-| `png`          | `longestSide` of `index.png` (1080)                                                                                                                          |
-| `separator`    | default text separator (`·`)                                                                                                                                 |
-| `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                                         |
-| `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                                    |
-| `phrases`      | per phrase (optional `labeled`, see `labeled.rs`): text `directions`, typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds` |
-| `logotype`     | optional: phrase, palette, gap, `addGap`, `add` (phrases added below), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`)  |
-| `characters`   | `exports` of the characters (their variants follow the phrases)                                                                                              |
+| Key            | What it sets (Sharadox's default)                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`        | font folder (`/usr/share/fonts/OTF`; `FONTS` env overrides)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `palettes`     | the color roles (`background`, `foreground`, `brand`, `middleground`)                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `guide`        | guide color (`#00ffff`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `editor`       | palettes of the Inkscape page and grid (`background`, `foreground`)                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `colorThemes`  | each with `colors` per palette (`black`, `white`), or a `light`/`dark` pair (`inherit` = `white` + `black`)                                                                                                                                                                                                                                                                                                                                                                                     |
+| `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)                                                                                                                                                                                                                                                                                                                                                                                       |
+| `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                                                                                                                                                                                                                                                                                                                                                                                              |
+| `padding`      | padding of the `padded` canvas (16), measured to a text's middle parts                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920)                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `png`          | `longestSide` of `index.png` (1080)                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `separator`    | default text separator (`·`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                                                                                                                                                                                                                                                                                                                                                                            |
+| `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `phrases`      | per phrase (optional `labeled`, see `labeled.rs`): text `directions` (`left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`: stacked letters; optional `reversed` makes the last two follow their direction; labels only on `left-to-right`), typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`. A phrase can be listed more than once: each entry is one variant set (all combinations of its lists); a folder two sets make is written once |
+| `logotype`     | optional: phrase, palette, gap, `addGap`, `add` (phrases added below: a name, or `{ phrase, typefaces?, weights?, casings?, palettes? }` to keep only those variants), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`)                                                                                                                                                                                                                                     |
+| `characters`   | `exports` and optional `backgrounds` of the characters (their variants follow the phrases)                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 `exports`: `png` (`index.png`; never on light/dark themes), `sizes` (extra
 square PNGs) and `favicon` (sizes packed into `favicon.ico`), the last two on
@@ -191,11 +191,12 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   `middleground`; no backgrounds.
 - Email address: `email/address/…`, `sans-serif`, `interactive` weight,
   `lowercase` (as typed), `black`, `white`, `foreground`; every background
-  corner theme and canvas. Also `labeled` (`email/address/labeled/…`):
-  "Website" over the domain, "Email" under the whole address, each label being a
-  QR code in a chip-styled box (`https://{domain}`, `mailto:{whole}`; see
-  `labeled.rs`, which uses the `qrcode` crate).
-- Logotype: the icon + the name, gap 8, `brand`; adds the descriptions 4 below
+  corner theme and canvas. Also `labeled`
+  (`email/address/…/foreground/add/qr-code/…`): "Website" over the domain,
+  "Email" under the whole address, each label being a QR code in a chip-styled
+  box (`https://{domain}`, `mailto:{whole}`; see `labeled.rs`, which uses the
+  `qrcode` crate).
+- Logotype: the icon + the name, gap 8, `brand`; adds the descriptions 8 below
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
   the icon (`square` + its own corner theme's), every canvas.
@@ -231,23 +232,26 @@ Sharadox's current choices (user rules, 2026-12-08), all in
     in the variants that phrase uses (typeface, weight, color theme, palette),
     at `<character>/<text direction>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`
     (the text directions of the phrases that use it).
-  - Phrases: `<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`.
-    The text direction (`directions` per phrase; only `left-to-right` is
-    drawn so far, the configuration refuses others) is a folder even with
-    one value, so the paths never change when more arrive (user rule,
-    2026-12-09). Every text has it: characters and the name inside the logotype too (user
-    rule, 2026-12-09); only the directions used are generated.
-    A letter folder is the lowercase letter (folders `S` and `s` would clash
-    on case-insensitive file systems); the casing folder picks the case.
-    Characters that cannot be a folder name are named (`NAMED` in `text.rs`:
-    `.` = `full-stop`, `@` = `at-sign`) and have no casing folder; spaces have no ink and no asset.
-    Characters get **no background compositions**. Characters no longer
-    needed anywhere are **deleted**.
-  - Layout: glyphs are shaped with the font's kerning by `rustybuzz` (the
-    same shaping as Inkscape). The canvas is "fit-content": from the first
-    glyph's ink start to the last glyph's ink end (exact curve extrema), 32
-    tall. A phrase is built from the character assets themselves, each at
-    the ink position the layout gives it (same code everywhere).
+  - Phrases: `<phrase>/[<item data>/]<text
+direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`. The text
+    direction (`directions` per phrase: `left-to-right`, `right-to-left`,
+    `top-to-bottom`, `bottom-to-top`; see `text::placement`) is a folder even with one value, so the
+    paths never change when more arrive (user rule, 2026-12-09). Every text has
+    it: characters and the name inside the logotype too (user rule, 2026-12-09);
+    only the directions used are generated. A letter folder is the lowercase
+    letter (folders `S` and `s` would clash on case-insensitive file systems);
+    the casing folder picks the case. Characters that cannot be a folder name
+    are named (`NAMED` in `text.rs`: `.` = `full-stop`, `@` = `at-sign`) and
+    have no casing folder; spaces have no ink and no asset. Characters get
+    background compositions only if `characters.backgrounds` is set (Sharadox:
+    none). Characters no longer needed anywhere are **deleted**.
+  - Layout: glyphs are shaped with the font's kerning, without ligatures (every
+    text is built from its characters; the editable `<text>` gets
+    `font-variant-ligatures: none` when the font would join letters, like `fi`),
+    by `rustybuzz` (the same shaping as Inkscape). The canvas is "fit-content":
+    from the first glyph's ink start to the last glyph's ink end (exact curve
+    extrema), 32 tall. A phrase is built from the character assets themselves,
+    each at the ink position the layout gives it (same code everywhere).
   - The black files matched the human's manual letters and name (numbers
     within 0.00013, the old files' Inkscape rounding noise) before those were
     deleted from `source/old`.
@@ -273,7 +277,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   - Added phrases (`add`, Sharadox: the descriptions; user rules,
     2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same color theme>/<its palette>`,
     then their own `add/background/…`. The phrase is scaled to the
-    logotype's width (`scale(wl / wp)`) and placed `addGap` (4) below it
+    logotype's width (`scale(wl / wp)`) and placed `addGap` (8) below it
     (`bottom-to-top`: above it). `index`: the logotype's layer style; a `g`
     labeled `logotype` (translated in `bottom-to-top`), then a `g` labeled
     with the phrase, `translate(0 y) scale(s)`, with its own style

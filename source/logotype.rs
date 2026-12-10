@@ -13,13 +13,14 @@
 //! Layout (gap `g`, icon `wi × hi`, phrase `wn × 32`):
 //! - `left-to-right` / `right-to-left`: side by side, `wi + g + wn` wide, as
 //!   tall as the taller one; the shorter one is centered vertically;
-//! - `top-to-bottom` / `bottom-to-top`: stacked, `hi + g + 32` tall, as wide
+//! - `top-to-bottom` / `bottom-to-top`: stacked, the gap measured to the phrase's middle
+//!   parts (`LINE_INSET` skipped), `hi + g - 8 + 32` tall, as wide
 //!   as the wider one; the narrower one is centered horizontally.
 //!
 //! Phrases added to the logotype (`add`; Sharadox: the descriptions) make
 //! `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same
 //! color theme>/<its palette>` (then their own `add/background/…`): the
-//! phrase is scaled to the logotype's width and placed the add gap below it
+//! phrase is scaled to the logotype's width and placed the add gap below it (measured to its middle parts)
 //! (`bottom-to-top`: above it). The logotype goes in a group labeled
 //! `logotype`, then the phrase in a group labeled with it, with its own style
 //! properties that differ (the font trio stays together); the guides are the
@@ -36,11 +37,11 @@ use crate::background::composition_folder;
 use crate::compose::{compose, compositions, placed, styled};
 use crate::config::{LogotypeSettings, PhraseSettings};
 use crate::corner::CornerTheme;
-use crate::font::{LINE_HEIGHT, Typeface, Weight};
+use crate::font::{LINE_INSET, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
-use crate::text::{guides, layer_style};
+use crate::text::layer_style;
 use crate::theme::{ColorTheme, Palette};
 
 /// The directions a logotype can be laid out in.
@@ -58,6 +59,10 @@ pub struct Phrase {
 	pub item: Vec<String>,
 	/// The text direction (`left-to-right`).
 	pub direction: String,
+	/// The phrase's canvas height (32 for a line; a stacked column is
+	/// taller) and its guides.
+	pub height: f64,
+	pub template: Vec<Node>,
 	/// `<typeface>/<weight>/<casing>`.
 	pub fonts: Vec<String>,
 	pub typeface: Typeface,
@@ -100,14 +105,22 @@ fn add(
 	gap: f64,
 ) -> Layers {
 	let scale = logotype.width / phrase.width;
-	let phrase_height = LINE_HEIGHT * scale;
-	let (logotype_y, phrase_y) = if direction == "bottom-to-top" {
-		(phrase_height + gap, 0.0)
+	let phrase_height = phrase.height * scale;
+	// The gap runs from the logotype's spaced part to the phrase's middle
+	// parts (its empty outer part, scaled, is skipped).
+	let inset = LINE_INSET * scale;
+	let (top, bottom) = logotype.inset;
+	let (logotype_y, phrase_y, height, spaced) = if direction == "bottom-to-top"
+	{
+		let logotype_y = phrase_height - inset + gap - top;
+		let height = (logotype_y + logotype.height).max(phrase_height);
+		(logotype_y, 0.0, height, (inset, bottom))
 	} else {
-		(0.0, logotype.height + gap)
+		let phrase_y = logotype.height - bottom + gap - inset;
+		let height = (phrase_y + phrase_height).max(logotype.height);
+		(0.0, phrase_y, height, (top, inset))
 	};
 	let width = logotype.width;
-	let height = logotype.height + gap + phrase_height;
 	let transform = match translate(0.0, phrase_y) {
 		Some(translate) => format!("{translate} scale({})", number(scale)),
 		None => format!("scale({})", number(scale)),
@@ -145,7 +158,7 @@ fn add(
 				style(&[("stroke-width", number(0.05 / scale))]),
 			)
 			.attribute("inkscape:label", phrase.label())
-			.children(guides(phrase.width)),
+			.children(phrase.template.clone()),
 		Node::new("rect")
 			.attribute("x", "0")
 			.attribute("y", "0")
@@ -159,6 +172,7 @@ fn add(
 		named_view: logotype.named_view.clone(),
 		width,
 		height,
+		inset: spaced,
 		index_style: logotype.index_style.clone(),
 		index,
 		guide_stroke_width: logotype.guide_stroke_width.clone(),
@@ -231,7 +245,7 @@ fn logotypes(
 			.collect();
 		for name in &settings.directions {
 			let (iw, ih, nw, nh) =
-				(icon.width, icon.height, phrase.width, LINE_HEIGHT);
+				(icon.width, icon.height, phrase.width, phrase.height);
 			let (width, height, icon_at, name_at) = match name.as_str() {
 				"left-to-right" => {
 					let height = ih.max(nh);
@@ -251,21 +265,22 @@ fn logotypes(
 						(0.0, (height - nh) / 2.0),
 					)
 				}
+				// Stacked: the gap runs to the name's middle parts.
 				"top-to-bottom" => {
 					let width = iw.max(nw);
 					(
 						width,
-						ih + gap + nh,
+						ih + gap - LINE_INSET + nh,
 						((width - iw) / 2.0, 0.0),
-						((width - nw) / 2.0, ih + gap),
+						((width - nw) / 2.0, ih + gap - LINE_INSET),
 					)
 				}
 				"bottom-to-top" => {
 					let width = iw.max(nw);
 					(
 						width,
-						nh + gap + ih,
-						((width - iw) / 2.0, nh + gap),
+						nh - LINE_INSET + gap + ih,
+						((width - iw) / 2.0, nh - LINE_INSET + gap),
 						((width - nw) / 2.0, 0.0),
 					)
 				}
@@ -303,7 +318,7 @@ fn logotypes(
 					phrase.label(),
 					name_at.0,
 					name_at.1,
-					guides(phrase.width),
+					phrase.template.clone(),
 				),
 				group("icon", icon_at.0, icon_at.1, icon_template.clone()),
 				Node::new("rect")
@@ -315,10 +330,15 @@ fn logotypes(
 					.attribute("ry", "0")
 					.attribute("inkscape:label", "border"),
 			];
+			// The spaced part: the icon and the name's middle parts.
+			let spaced_top = icon_at.1.min(name_at.1 + LINE_INSET);
+			let spaced_bottom =
+				(icon_at.1 + ih).max(name_at.1 + nh - LINE_INSET);
 			let alone = Layers {
 				named_view: icon.named_view.clone(),
 				width,
 				height,
+				inset: (spaced_top, height - spaced_bottom),
 				index_style: phrase_style.clone(),
 				index,
 				guide_stroke_width: "0.05".to_string(),
@@ -337,12 +357,22 @@ fn logotypes(
 				);
 				add_documents(&folder, theme, corner, &alone);
 				for added in phrases.iter().filter(|added| {
-					settings.add.contains(&added.settings.name)
-						&& ColorTheme::list(&added.settings.color_themes)
-							.contains(&theme)
+					settings.add.iter().any(|selection| {
+						selection.phrase() == added.settings.name
+					}) && ColorTheme::list(&added.settings.color_themes)
+						.contains(&theme)
 				}) {
 					for added_palette in Palette::list(&added.settings.palettes)
-					{
+						.into_iter()
+						.filter(|palette| {
+							settings.add.iter().any(|selection| {
+								selection.selects(
+									&added.settings.name,
+									&added.fonts,
+									palette.folder(),
+								)
+							})
+						}) {
 						let mut folder = folder.clone();
 						folder.extend(["add", added.label()].map(String::from));
 						// The added phrase's own path, text direction

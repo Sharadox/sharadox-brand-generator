@@ -5,8 +5,10 @@
 //!
 //! Generated folders, for every configured corner theme (of the chips) and
 //! color theme:
-//! - `<phrase>/[<item data>/]<labeled folder>/<text direction>/<typeface>/
-//!   <weight>/<casing>/<corner theme>/<color theme>/<palette>`;
+//! - `<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/
+//!   <color theme>/<palette>/add/<labeled folder>/<corner theme>/<same color
+//!   theme>/<label palette>` (Sharadox: `add/qr-code/…`), like any phrase
+//!   added to an asset;
 //! - `…/add/background/…`, on the configured backgrounds (a list per corner
 //!   theme, like the icon).
 //!
@@ -48,7 +50,7 @@ use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
 use crate::config::LabeledSettings;
 use crate::corner::{CornerTheme, round};
-use crate::font::{Font, LINE_HEIGHT, Layout, Typeface, Weight};
+use crate::font::{Font, LINE_HEIGHT, LINE_INSET, Layout, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
@@ -100,6 +102,12 @@ fn extent(phrase: &Phrase, name: &str) -> (f64, f64) {
 	};
 	let last = &glyphs[glyphs.len() - 1];
 	(glyphs[first].position, last.position + last.ink_width)
+}
+
+/// Half the widest stroke (lines and chip borders), which the canvas
+/// includes.
+fn half_stroke(settings: &LabeledSettings) -> f64 {
+	settings.line.width.max(settings.border_width) / 2.0
 }
 
 /// One label, placed with the text box at (0, 0).
@@ -305,6 +313,14 @@ pub fn generate(
 	let mut right = phrase.layout.width;
 	let mut up = 0.0_f64;
 	let mut down = LINE_HEIGHT;
+	// The spaced part: the text's middle parts, the lines and the chips.
+	let mut spaced_up = LINE_INSET;
+	let mut spaced_down = LINE_HEIGHT - LINE_INSET;
+	for label in &labels {
+		let (_, y, _, height) = label.chip;
+		spaced_up = spaced_up.min(y - half_stroke(settings));
+		spaced_down = spaced_down.max(y + height + half_stroke(settings));
+	}
 	for label in &labels {
 		let (x, y, width, height) = label.chip;
 		left = left.min(x - half);
@@ -554,19 +570,29 @@ pub fn generate(
 				named_view: background.named_view.clone(),
 				width,
 				height,
+				inset: (spaced_up - up, down - spaced_down),
 				index_style: phrase_style,
 				index,
 				guide_stroke_width: "0.05".to_string(),
 				template,
 			};
 			for theme in ColorTheme::list(&settings.color_themes) {
+				// The phrase's own path, then the labels added to it, with
+				// their own axes (corner theme, color theme, palette).
 				let mut folder = phrase.item.to_vec();
-				folder.push(settings.folder.clone());
 				folder.push(phrase.direction.to_string());
 				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
-					[corner.folder(), theme.folder(), phrase_palette.folder()]
-						.map(String::from),
+					[
+						theme.folder(),
+						phrase_palette.folder(),
+						"add",
+						&settings.folder,
+						corner.folder(),
+						theme.folder(),
+						palette.folder(),
+					]
+					.map(String::from),
 				);
 				result.extend(documents(
 					&folder,

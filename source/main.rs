@@ -161,6 +161,10 @@ fn main() {
 		move_folder(&from, &to);
 	}
 
+	// A phrase can be configured more than once (variant sets); a folder two
+	// sets both make is written once.
+	let mut seen = std::collections::HashSet::new();
+	documents.retain(|document| seen.insert(document.folder.clone()));
 	let mut jobs = Vec::new();
 	for document in &documents {
 		let folder = document

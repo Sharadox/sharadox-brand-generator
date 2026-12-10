@@ -111,6 +111,25 @@
 			"exports": { "png": true }
 		},
 		{
+			"name": "description",
+			"directions": ["left-to-right"],
+			"typefaces": ["sans-serif"],
+			"weights": ["text"],
+			"casings": ["emphasis"],
+			"colorThemes": ["black", "white"],
+			"palettes": ["foreground"],
+			"exports": { "png": true },
+			"backgrounds": {
+				"cornerThemes": ["square", "rounded", "circle"],
+				"canvases": {
+					"padded": ["black", "white"],
+					"1x1": ["black", "white"],
+					"16x9": ["black", "white"],
+					"9x16": ["black", "white"]
+				}
+			}
+		},
+		{
 			"name": "email",
 			"directions": ["left-to-right"],
 			"typefaces": ["sans-serif"],
@@ -129,7 +148,7 @@
 				}
 			},
 			"labeled": {
-				"folder": "labeled",
+				"folder": "qr-code",
 				"labels": [
 					{
 						"text": "Website",
@@ -190,8 +209,14 @@
 		"phrase": "name",
 		"palette": "brand",
 		"gap": 8,
-		"addGap": 4,
-		"add": ["description"],
+		"addGap": 8,
+		"add": [
+			{
+				"phrase": "description",
+				"casings": ["uppercase"],
+				"palettes": ["middleground"]
+			}
+		],
 		"directions": [
 			"left-to-right",
 			"right-to-left",

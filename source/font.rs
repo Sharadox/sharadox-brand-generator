@@ -8,13 +8,19 @@
 
 use crate::config;
 use crate::node::number;
+use rustybuzz::ttf_parser::Tag;
 use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder};
-use rustybuzz::{Face, UnicodeBuffer};
+use rustybuzz::{Face, Feature, UnicodeBuffer};
 
 /// Text size, baseline and line box height, in user units.
 pub const FONT_SIZE: f64 = 22.0;
 pub const BASELINE: f64 = 24.0;
 pub const LINE_HEIGHT: f64 = 32.0;
+/// A text line is 4 parts of 8: the top and bottom ones are (nearly) always
+/// empty, the 2 middle ones hold the main part of the letters. Vertical
+/// spacing (gaps above or below a text, background padding) is measured to
+/// the middle ones, so the top and bottom parts are skipped.
+pub const LINE_INSET: f64 = LINE_HEIGHT / 4.0;
 
 /// A configured typeface (its position in `typefaces`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -181,12 +187,30 @@ impl Font {
 		}
 	}
 
+	/// Whether the font joins some of the text's characters into one glyph
+	/// by default (a ligature, like `fi`), which `layout` turns off.
+	pub fn joins(&self, text: &str) -> bool {
+		let face = Face::from_slice(&self.data, 0).expect("bad font file");
+		let mut buffer = UnicodeBuffer::new();
+		buffer.push_str(text);
+		rustybuzz::shape(&face, &[], buffer).len() != text.chars().count()
+	}
+
 	pub fn layout(&self, text: &str) -> Layout {
 		let face = Face::from_slice(&self.data, 0).expect("bad font file");
 		let scale = FONT_SIZE / f64::from(face.units_per_em());
 		let mut buffer = UnicodeBuffer::new();
 		buffer.push_str(text);
-		let shaped = rustybuzz::shape(&face, &[], buffer);
+		// No ligatures: every text is built from its characters (one glyph
+		// each, like `fi` in `Simplificam`).
+		let features = ["liga", "clig", "dlig"].map(|tag| {
+			Feature::new(
+				Tag::from_bytes(tag.as_bytes().try_into().unwrap()),
+				0,
+				..,
+			)
+		});
+		let shaped = rustybuzz::shape(&face, &features, buffer);
 		let mut pen = 0.0;
 		let mut glyphs = Vec::new();
 		let mut start: Option<f64> = None;
