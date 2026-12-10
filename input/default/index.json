@@ -190,7 +190,7 @@
 		"phrase": "name",
 		"palette": "brand",
 		"gap": 8,
-		"addGap": 4,
+		"addGap": 8,
 		"add": ["description"],
 		"directions": [
 			"left-to-right",

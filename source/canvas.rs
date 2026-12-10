@@ -1,7 +1,9 @@
 //! Backgrounds an asset can be placed on, and the placement math.
 //!
 //! The `padded` canvas is the asset plus the configured padding on every
-//! side, unscaled. The ratio canvases (`1x1`, `16x9`, `9x16` by default) are
+//! side, unscaled. Vertically, both canvases use the asset's spaced part:
+//! without its empty top and bottom (`Layers::inset`, a text line's outer
+//! parts), so the padding and centering are measured to the letters. The ratio canvases (`1x1`, `16x9`, `9x16` by default) are
 //! configured with their pixel size.
 
 use crate::config;
