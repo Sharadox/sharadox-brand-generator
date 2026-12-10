@@ -43,6 +43,7 @@ pub fn generate(icon: &Input, background: &Input) -> Vec<Document> {
 				named_view: icon.named_view.clone(),
 				width: icon.width,
 				height: icon.height,
+				inset: (0.0, 0.0),
 				index_style: icon.index_style.clone(),
 				index: icon.index.clone(),
 				guide_stroke_width: "0.05".to_string(),

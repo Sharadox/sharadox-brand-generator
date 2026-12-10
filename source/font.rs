@@ -15,6 +15,11 @@ use rustybuzz::{Face, UnicodeBuffer};
 pub const FONT_SIZE: f64 = 22.0;
 pub const BASELINE: f64 = 24.0;
 pub const LINE_HEIGHT: f64 = 32.0;
+/// A text line is 4 parts of 8: the top and bottom ones are (nearly) always
+/// empty, the 2 middle ones hold the main part of the letters. Vertical
+/// spacing (gaps above or below a text, background padding) is measured to
+/// the middle ones, so the top and bottom parts are skipped.
+pub const LINE_INSET: f64 = LINE_HEIGHT / 4.0;
 
 /// A configured typeface (its position in `typefaces`).
 #[derive(Clone, Copy, Debug, PartialEq)]

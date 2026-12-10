@@ -30,7 +30,8 @@ use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
 use crate::config::{self, Backgrounds, Exports, PhraseSettings};
 use crate::font::{
-	BASELINE, Casing, FONT_SIZE, Font, LINE_HEIGHT, Layout, Typeface, Weight,
+	BASELINE, Casing, FONT_SIZE, Font, LINE_HEIGHT, LINE_INSET, Layout,
+	Typeface, Weight,
 };
 use crate::input::Input;
 use crate::node::{Node, number};
@@ -230,6 +231,7 @@ impl Asset<'_> {
 				named_view: self.named_view.clone(),
 				width: self.width,
 				height: LINE_HEIGHT,
+				inset: (LINE_INSET, LINE_INSET),
 				index_style: layer_style(self.typeface, self.weight, palette),
 				index: self.index.clone(),
 				guide_stroke_width: "0.05".to_string(),

@@ -13,7 +13,7 @@
 //! without the background's artwork: only the guides.
 
 use crate::background;
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, Transform};
 use crate::config::{Backgrounds, CornerSelection};
 use crate::corner::CornerTheme;
 use crate::input::Input;
@@ -65,15 +65,19 @@ pub fn compose(
 	canvas: Canvas,
 	corner: CornerTheme,
 ) -> Layers {
-	let base = background::place(
-		background,
-		canvas,
-		corner,
-		asset.width,
-		asset.height,
-	);
-	let transform = canvas.transform(asset.width, asset.height).text();
-	let scaled = canvas.transform(asset.width, asset.height).scaled();
+	// The canvas is sized and the asset placed by its spaced part: the
+	// asset without its empty top and bottom (a text line's outer parts).
+	let (top, bottom) = asset.inset;
+	let spaced = asset.height - top - bottom;
+	let base =
+		background::place(background, canvas, corner, asset.width, spaced);
+	let placement = canvas.transform(asset.width, spaced);
+	let transform = Transform {
+		y: placement.y - top * placement.scale,
+		..placement
+	};
+	let scaled = transform.scaled();
+	let transform = transform.text();
 	let mut index = Vec::new();
 	if !asset.index.is_empty() {
 		let own: Vec<(String, String)> = base
@@ -108,6 +112,7 @@ pub fn compose(
 		named_view: asset.named_view.clone(),
 		width: base.width,
 		height: base.height,
+		inset: (0.0, 0.0),
 		index_style: asset.index_style.clone(),
 		index,
 		guide_stroke_width: base.guide_stroke_width,

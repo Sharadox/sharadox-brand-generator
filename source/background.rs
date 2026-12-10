@@ -58,6 +58,7 @@ pub fn place(
 		named_view: input.named_view.clone(),
 		width,
 		height,
+		inset: (0.0, 0.0),
 		index_style: input.index_style.clone(),
 		index: corner.shapes(&fit(&input.index), radius),
 		guide_stroke_width: canvas.guide_stroke_width(),

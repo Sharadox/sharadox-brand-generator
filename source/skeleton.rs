@@ -35,6 +35,10 @@ pub struct Layers {
 	pub named_view: Node,
 	pub width: f64,
 	pub height: f64,
+	/// The empty part at the top and at the bottom that vertical spacing
+	/// skips: a text line's top and bottom parts (see `LINE_INSET`); 0 for a
+	/// solid shape.
+	pub inset: (f64, f64),
 	/// `index` layer style, without `display`.
 	pub index_style: Vec<(String, String)>,
 	pub index: Vec<Node>,

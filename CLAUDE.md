@@ -161,7 +161,7 @@ name used must be defined, or the run stops. Sharadox has no
 | `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                                |
 | `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)                                                    |
 | `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                                                           |
-| `padding`      | padding of the `padded` canvas (16)                                                                                                                          |
+| `padding`      | padding of the `padded` canvas (16), measured to a text's middle parts                                                                                       |
 | `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920)                                                                             |
 | `png`          | `longestSide` of `index.png` (1080)                                                                                                                          |
 | `separator`    | default text separator (`·`)                                                                                                                                 |
@@ -195,7 +195,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   "Website" over the domain, "Email" under the whole address, each label being a
   QR code in a chip-styled box (`https://{domain}`, `mailto:{whole}`; see
   `labeled.rs`, which uses the `qrcode` crate).
-- Logotype: the icon + the name, gap 8, `brand`; adds the descriptions 4 below
+- Logotype: the icon + the name, gap 8, `brand`; adds the descriptions 8 below
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
   the icon (`square` + its own corner theme's), every canvas.
@@ -273,7 +273,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   - Added phrases (`add`, Sharadox: the descriptions; user rules,
     2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same color theme>/<its palette>`,
     then their own `add/background/…`. The phrase is scaled to the
-    logotype's width (`scale(wl / wp)`) and placed `addGap` (4) below it
+    logotype's width (`scale(wl / wp)`) and placed `addGap` (8) below it
     (`bottom-to-top`: above it). `index`: the logotype's layer style; a `g`
     labeled `logotype` (translated in `bottom-to-top`), then a `g` labeled
     with the phrase, `translate(0 y) scale(s)`, with its own style
