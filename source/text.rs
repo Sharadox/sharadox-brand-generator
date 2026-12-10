@@ -190,14 +190,19 @@ pub fn written(
 				.children(drawn.nodes),
 		);
 	}
+	let mut editable = Node::new("text")
+		.attribute("x", number(-layout.glyphs[0].bearing))
+		.attribute("y", number(BASELINE));
+	// The editable text shows the letters as drawn: no ligatures.
+	if font.joins(text) {
+		editable = editable.attribute("style", "font-variant-ligatures: none");
+	}
 	vec![
 		Node::new("g")
 			.attribute("style", "display: none")
 			.attribute("inkscape:label", label)
 			.children(letters),
-		Node::new("text")
-			.attribute("x", number(-layout.glyphs[0].bearing))
-			.attribute("y", number(BASELINE))
+		editable
 			.attribute("inkscape:label", label)
 			.text(text.to_string()),
 	]
@@ -416,7 +421,9 @@ pub fn generate(
 					for direction in &settings.directions {
 						if logotype.is_some_and(|logotype| {
 							logotype.phrase == settings.name
-								|| logotype.add.contains(&settings.name)
+								|| logotype.add.iter().any(|added| {
+									added.phrase() == settings.name
+								})
 						}) {
 							drawn.push(crate::logotype::Phrase {
 								settings,
@@ -491,7 +498,7 @@ pub fn generate(
 				asset(drawn.width, drawn.nodes, "character").add(
 					&folder,
 					&variants,
-					&None,
+					&config::get().characters.backgrounds,
 					character_exports,
 					&mut documents,
 				);

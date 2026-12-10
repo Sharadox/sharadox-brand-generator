@@ -255,9 +255,10 @@ pub struct LogotypeSettings {
 	/// the gap).
 	pub add_gap: f64,
 	/// Phrases added to the logotype (`add/<phrase>`, below it), scaled to
-	/// its width, in their own palettes.
+	/// its width, in their own palettes: a phrase name (every variant of it
+	/// that is drawn), or a selection of its variants.
 	#[serde(default)]
-	pub add: Vec<String>,
+	pub add: Vec<AddedPhrase>,
 	/// `left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`.
 	pub directions: Vec<String>,
 	/// The icon's corner themes.
@@ -355,6 +356,56 @@ pub struct LineSettings {
 #[serde(deny_unknown_fields)]
 pub struct CharacterSettings {
 	pub exports: Exports,
+	/// The backgrounds every character is added to (none by default).
+	#[serde(default)]
+	pub backgrounds: Option<Backgrounds>,
+}
+
+/// A phrase added to the logotype: its name, or its name with the variants
+/// to use (each list, when given, keeps only those values).
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum AddedPhrase {
+	Name(String),
+	Selection(PhraseSelection),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PhraseSelection {
+	pub phrase: String,
+	pub typefaces: Option<Vec<String>>,
+	pub weights: Option<Vec<String>>,
+	pub casings: Option<Vec<String>>,
+	pub palettes: Option<Vec<String>>,
+}
+
+impl AddedPhrase {
+	pub fn phrase(&self) -> &str {
+		match self {
+			AddedPhrase::Name(name) => name,
+			AddedPhrase::Selection(selection) => &selection.phrase,
+		}
+	}
+
+	/// Whether a drawn variant (`<typeface>/<weight>/<casing>` and palette)
+	/// is selected.
+	pub fn selects(&self, name: &str, fonts: &[String], palette: &str) -> bool {
+		let keeps = |list: &Option<Vec<String>>, value: &str| {
+			list.as_ref()
+				.is_none_or(|list| list.iter().any(|v| v == value))
+		};
+		self.phrase() == name
+			&& match self {
+				AddedPhrase::Name(_) => true,
+				AddedPhrase::Selection(selection) => {
+					keeps(&selection.typefaces, &fonts[0])
+						&& keeps(&selection.weights, &fonts[1])
+						&& keeps(&selection.casings, &fonts[2])
+						&& keeps(&selection.palettes, palette)
+				}
+			}
+	}
 }
 
 impl Configuration {
@@ -470,6 +521,7 @@ impl Configuration {
 		known("corner theme", corners.clone(), &self.icon.corner_themes);
 		known("color theme", themes.clone(), &self.icon.color_themes);
 		backgrounds(&self.icon.backgrounds);
+		backgrounds(&self.characters.backgrounds);
 		known(
 			"palette",
 			palettes.clone(),
@@ -553,7 +605,26 @@ impl Configuration {
 				phrases.clone(),
 				std::slice::from_ref(&logotype.phrase),
 			);
-			known("phrase", phrases, &logotype.add);
+			let added: Vec<String> = logotype
+				.add
+				.iter()
+				.map(|added| added.phrase().to_string())
+				.collect();
+			known("phrase", phrases, &added);
+			for added in &logotype.add {
+				if let AddedPhrase::Selection(selection) = added {
+					for (kind, list, values) in [
+						("typeface", &selection.typefaces, typefaces.clone()),
+						("weight", &selection.weights, weights.clone()),
+						("casing", &selection.casings, casings.clone()),
+						("palette", &selection.palettes, palettes.clone()),
+					] {
+						if let Some(list) = list {
+							known(kind, values, list);
+						}
+					}
+				}
+			}
 			known(
 				"palette",
 				palettes.clone(),
