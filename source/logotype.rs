@@ -353,12 +353,22 @@ fn logotypes(
 				);
 				add_documents(&folder, theme, corner, &alone);
 				for added in phrases.iter().filter(|added| {
-					settings.add.contains(&added.settings.name)
-						&& ColorTheme::list(&added.settings.color_themes)
-							.contains(&theme)
+					settings.add.iter().any(|selection| {
+						selection.phrase() == added.settings.name
+					}) && ColorTheme::list(&added.settings.color_themes)
+						.contains(&theme)
 				}) {
 					for added_palette in Palette::list(&added.settings.palettes)
-					{
+						.into_iter()
+						.filter(|palette| {
+							settings.add.iter().any(|selection| {
+								selection.selects(
+									&added.settings.name,
+									&added.fonts,
+									palette.folder(),
+								)
+							})
+						}) {
 						let mut folder = folder.clone();
 						folder.extend(["add", added.label()].map(String::from));
 						// The added phrase's own path, text direction
