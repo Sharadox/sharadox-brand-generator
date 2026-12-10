@@ -181,17 +181,20 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 `input/default/index.json`:
 
 - Icon: `brand`; `square`, `rounded`, `circle`; `black`, `white`, `inherit`;
-  PNG + 16/32/48/180/192/512 + favicon 16/32/48; on the `square` background and
-  its own corner theme's; every canvas, but no `inherit` on 16x9 and 9x16.
-- Background: `background`; 3 corner themes; `black`, `white`; padded, 1x1,
+  PNG + 16/32/48/180/192/512 + favicon 16/32/48; on the `square` background;
+  every canvas, but no `inherit` on 16x9 and 9x16.
+- Backgrounds are `square` only (user rule, 2026-12-10): rounded and circle
+  backgrounds (the icon's radius scaled up) were too alike to tell apart, and
+  platforms crop icons into their own shapes. The generator can still make
+  them: list them in `backgrounds.cornerThemes` or `background.cornerThemes`.
+- Background: `background`; `square`; `black`, `white`; padded, 1x1,
   16x9, 9x16; PNG.
 - Name: `sans-serif`, `emphasis` weight, `emphasis` casing (`Sharadox`),
-  `black`, `white`, `brand`; every background corner theme and canvas.
+  `black`, `white`, `brand`; every canvas.
 - Description: `sans-serif`, `text` weight, `uppercase`, `black`, `white`,
   `middleground`; no backgrounds.
 - Email address: `email/address/…`, `sans-serif`, `interactive` weight,
-  `lowercase` (as typed), `black`, `white`, `foreground`; every background
-  corner theme and canvas. Also `labeled`
+  `lowercase` (as typed), `black`, `white`, `foreground`; every canvas. Also `labeled`
   (`email/address/…/foreground/add/qr-code/…`): "Website" over the domain,
   "Email" under the whole address, each label being a QR code in a chip-styled
   box (`https://{domain}`, `mailto:{whole}`; see `labeled.rs`, which uses the
@@ -199,7 +202,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 - Logotype: the icon + the name, gap 8, `brand`; adds the descriptions 8 below
   (`add/description`); all 4 directions; `square`,
   `rounded`, `circle` (the icon's); `black`, `white`; PNG; backgrounds like
-  the icon (`square` + its own corner theme's), every canvas.
+  the icon, every canvas.
 - Characters: PNG; only what the phrases and the logotype need.
 
 ### Generated so far
@@ -487,19 +490,16 @@ Inkscape export (`production.rs`):
   - guides: every `rect` shape gets `rx`/`ry` = the radius, except `border`,
     which delimits the element's canvas, not its shape. Lines and circles
     don't change.
-- The icon and the background have all 3 corner
-  themes. The background's own shapes (its `background` rect, not `border`)
+- The icon has all 3 corner themes; the background can have them too
+  (Sharadox: `square` only). The background's own shapes (its `background` rect, not `border`)
   get `rx`/`ry` = the corner theme radius × the scale the background's own
   asset (the 32×32 icon) has on that canvas: 1/2 on the padded canvas and
   16.875/33.75 on `1x1`, `16x9` and `9x16`. It does not depend on what is
   placed on it, so every asset gets the same background.
-- **Pairings (user rule):** an asset with a corner theme (the icon) is added
-  to the `square` background and to the background of its own corner theme;
-  an asset without one (text) is added to all 3; always in the same color
-  theme:
-  - `square` asset → `square` background;
-  - `rounded` asset → `square` and `rounded` backgrounds;
-  - `circle` asset → `square` and `circle` backgrounds.
+- **Pairings:** `backgrounds.cornerThemes` picks the background corner themes:
+  a list, or a list per asset corner theme (for example `rounded` →
+  `square`, `rounded`); always in the same color theme. Sharadox: `square`
+  only, for every asset (user rule, 2026-12-10).
 
 - The current Sharadox icon is one `path` labeled `icon`, using
   `fill-rule: evenodd`. It is in the generator input.

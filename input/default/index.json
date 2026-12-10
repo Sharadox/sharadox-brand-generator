@@ -60,11 +60,7 @@
 			"favicon": [16, 32, 48]
 		},
 		"backgrounds": {
-			"cornerThemes": {
-				"square": ["square"],
-				"rounded": ["square", "rounded"],
-				"circle": ["square", "circle"]
-			},
+			"cornerThemes": ["square"],
 			"canvases": {
 				"padded": ["black", "white", "inherit"],
 				"1x1": ["black", "white", "inherit"],
@@ -75,7 +71,7 @@
 	},
 	"background": {
 		"palette": "background",
-		"cornerThemes": ["square", "rounded", "circle"],
+		"cornerThemes": ["square"],
 		"colorThemes": ["black", "white"],
 		"canvases": ["padded", "1x1", "16x9", "9x16"],
 		"exports": { "png": true }
@@ -91,7 +87,7 @@
 			"palettes": ["brand"],
 			"exports": { "png": true },
 			"backgrounds": {
-				"cornerThemes": ["square", "rounded", "circle"],
+				"cornerThemes": ["square"],
 				"canvases": {
 					"padded": ["black", "white"],
 					"1x1": ["black", "white"],
@@ -120,7 +116,7 @@
 			"palettes": ["foreground"],
 			"exports": { "png": true },
 			"backgrounds": {
-				"cornerThemes": ["square", "rounded", "circle"],
+				"cornerThemes": ["square"],
 				"canvases": {
 					"padded": ["black", "white"],
 					"1x1": ["black", "white"],
@@ -139,7 +135,7 @@
 			"palettes": ["foreground"],
 			"exports": { "png": true },
 			"backgrounds": {
-				"cornerThemes": ["square", "rounded", "circle"],
+				"cornerThemes": ["square"],
 				"canvases": {
 					"padded": ["black", "white"],
 					"1x1": ["black", "white"],
@@ -190,11 +186,7 @@
 				"colorThemes": ["black", "white"],
 				"exports": { "png": true },
 				"backgrounds": {
-					"cornerThemes": {
-						"square": ["square"],
-						"rounded": ["square", "rounded"],
-						"circle": ["square", "circle"]
-					},
+					"cornerThemes": ["square"],
 					"canvases": {
 						"padded": ["black", "white"],
 						"1x1": ["black", "white"],
@@ -227,11 +219,7 @@
 		"colorThemes": ["black", "white"],
 		"exports": { "png": true },
 		"backgrounds": {
-			"cornerThemes": {
-				"square": ["square"],
-				"rounded": ["square", "rounded"],
-				"circle": ["square", "circle"]
-			},
+			"cornerThemes": ["square"],
 			"canvases": {
 				"padded": ["black", "white"],
 				"1x1": ["black", "white"],
