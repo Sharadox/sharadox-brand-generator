@@ -234,8 +234,8 @@ Sharadox's current choices (user rules, 2026-12-08), all in
     (the text directions of the phrases that use it).
   - Phrases: `<phrase>/[<item data>/]<text
 direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`. The text
-    direction (`directions` per phrase; only `left-to-right` is drawn so far,
-    the configuration refuses others) is a folder even with one value, so the
+    direction (`directions` per phrase: `left-to-right`, `right-to-left`,
+    `top-to-bottom`, `bottom-to-top`; see `text::placement`) is a folder even with one value, so the
     paths never change when more arrive (user rule, 2026-12-09). Every text has
     it: characters and the name inside the logotype too (user rule, 2026-12-09);
     only the directions used are generated. A letter folder is the lowercase
