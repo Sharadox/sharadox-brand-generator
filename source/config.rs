@@ -225,9 +225,14 @@ pub struct BackgroundSettings {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PhraseSettings {
 	pub name: String,
-	/// The text directions (a folder after the item data). Only
-	/// `left-to-right` is drawn so far.
+	/// The text directions (a folder after the item data):
+	/// `left-to-right`, `right-to-left`, `top-to-bottom` (stacked letters),
+	/// `bottom-to-top`; see `text::placement`.
 	pub directions: Vec<String>,
+	/// Right-to-left and bottom-to-top follow their direction: the first
+	/// letter on the right, or at the bottom (default: read normally).
+	#[serde(default)]
+	pub reversed: bool,
 	pub typefaces: Vec<String>,
 	pub weights: Vec<String>,
 	pub casings: Vec<String>,
@@ -535,7 +540,11 @@ impl Configuration {
 		known("color theme", themes.clone(), &self.background.color_themes);
 		known("canvas", canvases.clone(), &self.background.canvases);
 		for phrase in &self.phrases {
-			known("text direction", vec!["left-to-right"], &phrase.directions);
+			known(
+				"text direction",
+				crate::text::DIRECTIONS.to_vec(),
+				&phrase.directions,
+			);
 			known("typeface", typefaces.clone(), &phrase.typefaces);
 			known("weight", weights.clone(), &phrase.weights);
 			known("casing", casings.clone(), &phrase.casings);
