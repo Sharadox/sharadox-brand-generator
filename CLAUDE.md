@@ -191,8 +191,9 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   16x9, 9x16; PNG.
 - Name: `sans-serif`, `emphasis` weight, `emphasis` casing (`Sharadox`),
   `black`, `white`, `brand`; every canvas.
-- Description: `sans-serif`, `text` weight, `uppercase`, `black`, `white`,
-  `middleground`; no backgrounds.
+- Description, two variant sets: `sans-serif`, `text` weight, `uppercase`,
+  `black`, `white`; `middleground` with no backgrounds (the logotype's), and
+  `foreground` on every canvas.
 - Email address: `email/address/…`, `sans-serif`, `interactive` weight,
   `lowercase` (as typed), `black`, `white`, `foreground`; every canvas. Also `labeled`
   (`email/address/…/foreground/add/qr-code/…`): "Website" over the domain,
