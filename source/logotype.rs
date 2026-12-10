@@ -37,11 +37,11 @@ use crate::background::composition_folder;
 use crate::compose::{compose, compositions, placed, styled};
 use crate::config::{LogotypeSettings, PhraseSettings};
 use crate::corner::CornerTheme;
-use crate::font::{LINE_HEIGHT, LINE_INSET, Typeface, Weight};
+use crate::font::{LINE_INSET, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
-use crate::text::{guides, layer_style};
+use crate::text::layer_style;
 use crate::theme::{ColorTheme, Palette};
 
 /// The directions a logotype can be laid out in.
@@ -59,6 +59,10 @@ pub struct Phrase {
 	pub item: Vec<String>,
 	/// The text direction (`left-to-right`).
 	pub direction: String,
+	/// The phrase's canvas height (32 for a line; a stacked column is
+	/// taller) and its guides.
+	pub height: f64,
+	pub template: Vec<Node>,
 	/// `<typeface>/<weight>/<casing>`.
 	pub fonts: Vec<String>,
 	pub typeface: Typeface,
@@ -101,7 +105,7 @@ fn add(
 	gap: f64,
 ) -> Layers {
 	let scale = logotype.width / phrase.width;
-	let phrase_height = LINE_HEIGHT * scale;
+	let phrase_height = phrase.height * scale;
 	// The gap runs from the logotype's spaced part to the phrase's middle
 	// parts (its empty outer part, scaled, is skipped).
 	let inset = LINE_INSET * scale;
@@ -154,7 +158,7 @@ fn add(
 				style(&[("stroke-width", number(0.05 / scale))]),
 			)
 			.attribute("inkscape:label", phrase.label())
-			.children(guides(phrase.width)),
+			.children(phrase.template.clone()),
 		Node::new("rect")
 			.attribute("x", "0")
 			.attribute("y", "0")
@@ -241,7 +245,7 @@ fn logotypes(
 			.collect();
 		for name in &settings.directions {
 			let (iw, ih, nw, nh) =
-				(icon.width, icon.height, phrase.width, LINE_HEIGHT);
+				(icon.width, icon.height, phrase.width, phrase.height);
 			let (width, height, icon_at, name_at) = match name.as_str() {
 				"left-to-right" => {
 					let height = ih.max(nh);
@@ -314,7 +318,7 @@ fn logotypes(
 					phrase.label(),
 					name_at.0,
 					name_at.1,
-					guides(phrase.width),
+					phrase.template.clone(),
 				),
 				group("icon", icon_at.0, icon_at.1, icon_template.clone()),
 				Node::new("rect")
