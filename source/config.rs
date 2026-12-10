@@ -102,6 +102,25 @@ pub struct Configuration {
 	#[serde(default)]
 	pub logotype: Option<LogotypeSettings>,
 	pub characters: CharacterSettings,
+	/// The print standard of the print canvases' PDFs; none: no PDFs.
+	#[serde(default)]
+	pub print: Option<PrintSettings>,
+}
+
+/// The output intent of every print PDF (PDF/X-1a:2001): a registered
+/// characterization, named, not embedded.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PrintSettings {
+	/// The registered characterization (`FOGRA39`).
+	pub output_condition_identifier: String,
+	/// Its description (`Coated FOGRA39 (ISO 12647-2:2004)`).
+	pub output_condition: String,
+	/// The registry it is in (`http://www.color.org`).
+	pub registry_name: String,
+	/// The creation date written in every PDF (year, month, day), so runs
+	/// give the same files.
+	pub date: [u32; 3],
 }
 
 /// Which palettes the Inkscape editor colors (page, grid) take.
@@ -120,6 +139,9 @@ pub struct ColorThemeSettings {
 	pub name: String,
 	#[serde(default)]
 	pub colors: BTreeMap<String, String>,
+	/// Each palette's print color, in CMYK percentages (print canvases).
+	#[serde(default)]
+	pub cmyk: BTreeMap<String, [f64; 4]>,
 	pub light: Option<String>,
 	pub dark: Option<String>,
 }
@@ -154,10 +176,29 @@ pub struct WeightSettings {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct CanvasSettings {
 	pub name: String,
+	/// The size (a print canvas: in millimeters, bleed included).
 	pub width: f64,
 	pub height: f64,
+	/// The width of every asset on it (none: as large as possible within
+	/// half the canvas), centered.
+	pub asset_width: Option<f64>,
+	/// A canvas for print: it also gets a PDF.
+	pub print: Option<PrintCanvas>,
+}
+
+/// A print canvas (`business-card`): its bleed and safe area, and the
+/// palette that replaces translucent colors (print has no transparency).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PrintCanvas {
+	/// The background beyond the cut line, on every side.
+	pub bleed: f64,
+	/// The margin inside the cut line that the asset stays within.
+	pub safe: f64,
+	pub translucent: String,
 }
 
 #[derive(Deserialize)]
@@ -190,6 +231,8 @@ pub struct Backgrounds {
 	pub corner_themes: CornerSelection,
 	/// Each canvas (`padded` or a ratio), with the color themes made on it.
 	pub canvases: BTreeMap<String, Vec<String>>,
+	/// Only these logotype directions (none: every direction).
+	pub directions: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -383,6 +426,9 @@ pub struct PhraseSelection {
 	pub weights: Option<Vec<String>>,
 	pub casings: Option<Vec<String>>,
 	pub palettes: Option<Vec<String>>,
+	/// More backgrounds for the logotype with this phrase, besides the
+	/// logotype's own.
+	pub backgrounds: Option<Backgrounds>,
 }
 
 impl AddedPhrase {
@@ -517,7 +563,32 @@ impl Configuration {
 				known("canvas", canvases.clone(), std::slice::from_ref(canvas));
 				known("color theme", themes.clone(), list);
 			}
+			if let Some(directions) = &backgrounds.directions {
+				known(
+					"logotype direction",
+					crate::logotype::DIRECTIONS.to_vec(),
+					directions,
+				);
+			}
 		};
+		for canvas in &self.canvases {
+			if let Some(print) = &canvas.print {
+				known(
+					"palette",
+					palettes.clone(),
+					std::slice::from_ref(&print.translucent),
+				);
+				assert!(
+					self.print.is_some(),
+					"the print canvas `{}` needs `print`",
+					canvas.name
+				);
+			}
+		}
+		for theme in &self.color_themes {
+			let keys: Vec<String> = theme.cmyk.keys().cloned().collect();
+			known("palette", palettes.clone(), &keys);
+		}
 		known(
 			"palette",
 			palettes.clone(),
@@ -632,6 +703,7 @@ impl Configuration {
 							known(kind, values, list);
 						}
 					}
+					backgrounds(&selection.backgrounds);
 				}
 			}
 			known(

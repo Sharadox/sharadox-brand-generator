@@ -600,9 +600,12 @@ pub fn generate(
 					&layers,
 					&settings.exports,
 				));
-				for (background_corner, canvas) in
-					compositions(&settings.backgrounds, Some(corner), theme)
-				{
+				for (background_corner, canvas) in compositions(
+					&settings.backgrounds,
+					Some(corner),
+					theme,
+					None,
+				) {
 					let on_background = compose(
 						&layers,
 						&settings.folder,

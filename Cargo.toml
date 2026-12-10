@@ -10,8 +10,10 @@ name = "sharadox-brand-generator"
 path = "source/main.rs"
 
 [dependencies]
+pdf-writer = "0.15.0"
 qrcode = { version = "0.15.0", default-features = false }
 roxmltree = "0.20"
 rustybuzz = "0.20"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
+usvg = { version = "0.51.0", default-features = false }
