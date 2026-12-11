@@ -511,8 +511,8 @@ Inkscape export (`production.rs`):
     the even-odd rule) becomes an arc tangent to both edges
     (`A r r 0 0 1 x y`); internal corners (holes, the center pinch) stay
     sharp;
-  - input paths may use `M`, `L`, `A` (circular, not rotated: `A r r 0 large
-    sweep x y`) and `Z`. Input arcs are kept as they are; a line tangent to
+  - input paths may use `M`, `L`, `A` (circular, not rotated:
+    `A r r 0 large sweep x y`) and `Z`. Input arcs are kept as they are; a line tangent to
     an arc is a smooth joint, not a corner. An external corner next to an arc
     is not supported (the generator panics);
   - when the arcs at both ends of an edge don't fit on it, both radii shrink
