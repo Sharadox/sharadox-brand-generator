@@ -215,7 +215,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   FOGRA39): front = the `left-to-right` logotype + the middleground uppercase
   description (both languages, all 3 icon corners), back = the QR-code email
   (all 3 corners); `black` and `white`; square background only; both 60 mm
-  wide, so the QR codes (error correction L: 25×25 modules) are 8 mm with 0.32 mm modules. Each side is its own `index.pdf`. Print colors are what
+  wide, so the QR codes (error correction L: 25×25 modules, 40 in a 48 box, padding 4; user rule, 2026-12-11) are 10 mm with 0.4 mm modules. Each side is its own `index.pdf`. Print colors are what
   Illustrator's automatic conversion gives (user rule, 2026-12-11: design in
   RGB, convert like Illustrator): sRGB → FOGRA39 (`Coated_Fogra39L_VIGC_300`),
   relative colorimetric with black point compensation, whole percentages.
