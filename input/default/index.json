@@ -195,11 +195,26 @@
 				},
 				"qr": {
 					"palette": "foreground",
-					"size": 48,
 					"code": 40,
+					"padding": 4,
 					"errorCorrection": "L",
 					"boxRadii": { "square": 0, "rounded": 1.5, "circle": 3 },
-					"moduleRadii": { "square": 0, "rounded": 0.25, "circle": 0.5 }
+					"moduleRadii": { "square": 0, "rounded": 0.25, "circle": 0.5 },
+					"assets": {
+						"folder": "qr-code",
+						"kinds": ["code", "box"],
+						"colorThemes": ["black", "white"],
+						"exports": { "png": true },
+						"backgrounds": {
+							"cornerThemes": ["square"],
+							"canvases": {
+								"padded": ["black", "white"],
+								"1x1": ["black", "white"],
+								"16x9": ["black", "white"],
+								"9x16": ["black", "white"]
+							}
+						}
+					}
 				},
 				"radii": { "square": 0, "rounded": 4, "circle": 16 },
 				"colorThemes": ["black", "white"],

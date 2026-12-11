@@ -373,10 +373,11 @@ pub struct LabelSettings {
 pub struct QrSettings {
 	/// The palette of the code (its dark modules).
 	pub palette: String,
-	/// The side of the box.
-	pub size: f64,
-	/// The side of the code, centered in the box.
+	/// The side of the code.
 	pub code: f64,
+	/// The space between the code and its box (the box's side is the code
+	/// plus twice this).
+	pub padding: f64,
 	/// `L`, `M`, `Q` or `H`.
 	pub error_correction: String,
 	/// The box corner radius per corner theme (none: sharp). Sharadox: the
@@ -385,6 +386,30 @@ pub struct QrSettings {
 	/// The radius of the code's outer corners per corner theme, as a
 	/// fraction of a module (none: sharp).
 	pub module_radii: BTreeMap<String, f64>,
+	/// The codes as assets of their own (none: only as labels); see
+	/// `labeled::codes`.
+	#[serde(default)]
+	pub assets: Option<QrAssets>,
+}
+
+impl QrSettings {
+	/// The side of the box.
+	pub fn size(&self) -> f64 {
+		self.code + 2.0 * self.padding
+	}
+}
+
+/// The QR codes on their own: `<folder>/<label>/<code|box>/<corner
+/// theme>/<color theme>/<palette>`, in the labeled corner themes.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QrAssets {
+	pub folder: String,
+	/// `code` (the code alone) and `box` (the code in its box).
+	pub kinds: Vec<String>,
+	pub color_themes: Vec<String>,
+	pub exports: Exports,
+	pub backgrounds: Option<Backgrounds>,
 }
 
 #[derive(Deserialize)]
@@ -669,6 +694,19 @@ impl Configuration {
 						let radii: Vec<String> =
 							radii.keys().cloned().collect();
 						known("corner theme", corners.clone(), &radii);
+					}
+					if let Some(assets) = &qr.assets {
+						known(
+							"QR asset kind",
+							vec!["code", "box"],
+							&assets.kinds,
+						);
+						known(
+							"color theme",
+							themes.clone(),
+							&assets.color_themes,
+						);
+						backgrounds(&assets.backgrounds);
 					}
 				}
 				backgrounds(&labeled.backgrounds);
