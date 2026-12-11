@@ -17,21 +17,29 @@ use crate::canvas::{Canvas, Transform};
 use crate::config::{Backgrounds, CornerSelection};
 use crate::corner::CornerTheme;
 use crate::input::Input;
-use crate::node::{Node, parse_style, style};
+use crate::node::{Node, number, parse_style, style};
 use crate::skeleton::Layers;
-use crate::theme::ColorTheme;
+use crate::theme::{ColorTheme, Palette};
 
 /// The backgrounds (corner theme, canvas) an asset in color theme `theme`
 /// is added to, as configured. `own` is the asset's corner theme, for a
-/// selection per corner theme (the icon).
+/// selection per corner theme (the icon); `direction` is the logotype's, for
+/// a selection of directions.
 pub fn compositions(
 	backgrounds: &Option<Backgrounds>,
 	own: Option<CornerTheme>,
 	theme: ColorTheme,
+	direction: Option<&str>,
 ) -> Vec<(CornerTheme, Canvas)> {
 	let Some(backgrounds) = backgrounds else {
 		return Vec::new();
 	};
+	if let (Some(directions), Some(direction)) =
+		(&backgrounds.directions, direction)
+		&& !directions.iter().any(|name| name == direction)
+	{
+		return Vec::new();
+	}
 	let corners: Vec<CornerTheme> = match &backgrounds.corner_themes {
 		CornerSelection::All(list) => CornerTheme::list(list),
 		CornerSelection::PerCorner(map) => {
@@ -78,8 +86,28 @@ pub fn compose(
 	};
 	let scaled = transform.scaled();
 	let transform = transform.text();
+	let print = canvas.print();
+	if let Some(print) = print {
+		let margin = print.bleed + print.safe;
+		assert!(
+			placement.x >= margin - 1e-9 && placement.y >= margin - 1e-9,
+			"the {label} is outside the safe area of `{}`",
+			canvas.name()
+		);
+	}
+	let asset_index: Vec<Node> = match print {
+		Some(print) => {
+			let token = Palette::named(&print.translucent).token();
+			asset
+				.index
+				.iter()
+				.map(|node| opaque(node, &token))
+				.collect()
+		}
+		None => asset.index.clone(),
+	};
 	let mut index = Vec::new();
-	if !asset.index.is_empty() {
+	if !asset_index.is_empty() {
 		let own: Vec<(String, String)> = base
 			.index_style
 			.iter()
@@ -87,14 +115,14 @@ pub fn compose(
 			.cloned()
 			.collect();
 		index.extend(base.index.iter().map(|node| styled(node, &own)));
-		if let [single] = asset.index.as_slice() {
+		if let [single] = asset_index.as_slice() {
 			index.push(placed(single, &transform));
 		} else {
 			index.push(
 				Node::new("g")
 					.attribute("transform", transform.clone())
 					.attribute("inkscape:label", label)
-					.children(asset.index.clone()),
+					.children(asset_index),
 			);
 		}
 	}
@@ -108,6 +136,28 @@ pub fn compose(
 		.children(asset.template.clone());
 	let mut template = vec![guides];
 	template.extend(base.template);
+	if let Some(print) = print {
+		// The cut line and the safe area, before `border`.
+		let at = template
+			.iter()
+			.position(|node| node.get("inkscape:label") == Some("border"))
+			.unwrap_or(template.len());
+		for (name, inset) in
+			[("trim", print.bleed), ("safe", print.bleed + print.safe)]
+		{
+			template.insert(
+				at,
+				Node::new("rect")
+					.attribute("x", number(inset))
+					.attribute("y", number(inset))
+					.attribute("width", number(base.width - 2.0 * inset))
+					.attribute("height", number(base.height - 2.0 * inset))
+					.attribute("rx", "0")
+					.attribute("ry", "0")
+					.attribute("inkscape:label", name),
+			);
+		}
+	}
 	Layers {
 		named_view: asset.named_view.clone(),
 		width: base.width,
@@ -118,6 +168,42 @@ pub fn compose(
 		guide_stroke_width: base.guide_stroke_width,
 		template,
 	}
+}
+
+/// Print has no transparency: a translucent stroke or fill (`stroke-opacity`,
+/// `fill-opacity`) takes the print canvas's `translucent` palette instead,
+/// opaque.
+fn opaque(node: &Node, token: &str) -> Node {
+	let mut node = node.clone();
+	if let Some(value) = node.get("style").map(str::to_string) {
+		let mut properties = parse_style(&value);
+		for (paint, opacity) in
+			[("stroke", "stroke-opacity"), ("fill", "fill-opacity")]
+		{
+			if let Some(position) =
+				properties.iter().position(|(key, _)| key == opacity)
+			{
+				properties.remove(position);
+				match properties.iter_mut().find(|(key, _)| key == paint) {
+					Some(property) => property.1 = token.to_string(),
+					None => {
+						properties.push((paint.to_string(), token.to_string()))
+					}
+				}
+			}
+		}
+		assert!(
+			!properties.iter().any(|(key, _)| key == "opacity"),
+			"print has no transparency: `opacity` is not supported"
+		);
+		node.set("style", style(&properties));
+	}
+	node.children = node
+		.children
+		.iter()
+		.map(|child| opaque(child, token))
+		.collect();
+	node
 }
 
 /// Adds a transform to a drawn element, keeping the attribute order:

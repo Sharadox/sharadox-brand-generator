@@ -35,7 +35,9 @@
 
 use crate::background::composition_folder;
 use crate::compose::{compose, compositions, placed, styled};
-use crate::config::{LogotypeSettings, PhraseSettings};
+use crate::config::{
+	AddedPhrase, Backgrounds, LogotypeSettings, PhraseSettings,
+};
 use crate::corner::CornerTheme;
 use crate::font::{LINE_INSET, Typeface, Weight};
 use crate::input::Input;
@@ -209,15 +211,28 @@ fn logotypes(
 	let gap = settings.gap;
 	let phrase_style = phrase.style(palette);
 	let mut result = Vec::new();
-	// Every document of one asset: alone, then on its backgrounds.
+	// Every document of one asset: alone, then on its backgrounds (the
+	// logotype's, and those of the added phrase's selections).
 	let mut add_documents = |folder: &[String],
 	                         theme,
 	                         corner,
+	                         direction: &str,
+	                         extra: &[&Option<Backgrounds>],
 	                         layers: &Layers| {
 		result.extend(documents(folder, theme, layers, &settings.exports));
-		for (background_corner, canvas) in
-			compositions(&settings.backgrounds, Some(corner), theme)
+		let mut placements = Vec::new();
+		for backgrounds in
+			std::iter::once(&settings.backgrounds).chain(extra.iter().copied())
 		{
+			for placement in
+				compositions(backgrounds, Some(corner), theme, Some(direction))
+			{
+				if !placements.contains(&placement) {
+					placements.push(placement);
+				}
+			}
+		}
+		for (background_corner, canvas) in placements {
 			let on_background = compose(
 				layers,
 				"logotype",
@@ -355,7 +370,7 @@ fn logotypes(
 					[corner.folder(), theme.folder(), palette.folder()]
 						.map(String::from),
 				);
-				add_documents(&folder, theme, corner, &alone);
+				add_documents(&folder, theme, corner, name, &[], &alone);
 				for added in phrases.iter().filter(|added| {
 					settings.add.iter().any(|selection| {
 						selection.phrase() == added.settings.name
@@ -391,7 +406,26 @@ fn logotypes(
 							added_palette,
 							settings.add_gap,
 						);
-						add_documents(&folder, theme, corner, &layers);
+						let extra: Vec<&Option<Backgrounds>> = settings
+							.add
+							.iter()
+							.filter(|selection| {
+								selection.selects(
+									&added.settings.name,
+									&added.fonts,
+									added_palette.folder(),
+								)
+							})
+							.filter_map(|selection| match selection {
+								AddedPhrase::Selection(selection) => {
+									Some(&selection.backgrounds)
+								}
+								AddedPhrase::Name(_) => None,
+							})
+							.collect();
+						add_documents(
+							&folder, theme, corner, name, &extra, &layers,
+						);
 					}
 				}
 			}

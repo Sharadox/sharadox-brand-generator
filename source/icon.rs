@@ -52,7 +52,7 @@ pub fn generate(icon: &Input, background: &Input) -> Vec<Document> {
 			result.extend(documents(&folder, theme, &alone, &settings.exports));
 
 			for (background_corner, canvas) in
-				compositions(&settings.backgrounds, Some(corner), theme)
+				compositions(&settings.backgrounds, Some(corner), theme, None)
 			{
 				let on_background = compose(
 					&alone,

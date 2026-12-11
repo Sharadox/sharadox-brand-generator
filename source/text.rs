@@ -408,7 +408,8 @@ impl Asset<'_> {
 				template: self.template.clone(),
 			};
 			result.extend(documents(&path, theme, &alone, exports));
-			for (corner, canvas) in compositions(backgrounds, None, theme) {
+			for (corner, canvas) in compositions(backgrounds, None, theme, None)
+			{
 				let on_background = compose(
 					&alone,
 					self.label,
