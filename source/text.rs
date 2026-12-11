@@ -505,16 +505,19 @@ pub fn generate(
 		// The labels' QR codes as assets of their own, from the phrase as
 		// typed.
 		if let Some(labeled) = &phrase.settings.labeled
-			&& let Some(assets) =
-				labeled.qr.as_ref().and_then(|qr| qr.assets.as_ref())
+			&& labeled.qr.as_ref().is_some_and(|qr| qr.assets.is_some())
 		{
 			documents.extend(crate::labeled::codes(
 				labeled,
 				&phrase.value,
 				background,
 			));
-			if !folders.contains(&assets.folder) {
-				folders.push(assets.folder.clone());
+			// Each label's folder (`website`, `email`) holds its code.
+			for label in &labeled.labels {
+				let name = label.text.to_lowercase();
+				if label.qr.is_some() && !folders.contains(&name) {
+					folders.push(name);
+				}
 			}
 		}
 	}

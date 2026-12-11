@@ -399,7 +399,7 @@ impl QrSettings {
 	}
 }
 
-/// The QR codes on their own: `<folder>/<label>/<code|box>/<corner
+/// The QR codes on their own: `<label>/<folder>/<code|box>/<corner
 /// theme>/<color theme>/<palette>`, in the labeled corner themes.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

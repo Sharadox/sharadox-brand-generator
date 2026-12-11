@@ -130,7 +130,7 @@ enum Content {
 }
 
 /// The QR codes of the labels as assets of their own (`qr.assets`;
-/// Sharadox: `qr-code/<website|email>/<code|box>/<corner theme>/<color
+/// Sharadox: `<website|email>/qr-code/<code|box>/<corner theme>/<color
 /// theme>/foreground`), for every labeled corner theme: `code`, the code
 /// alone, `qr.code` square, no quiet zone (the box or the place it is used
 /// gives it); `box`, the code in its box, exactly as in the labels: the box
@@ -246,8 +246,8 @@ pub fn codes(
 				};
 				for theme in ColorTheme::list(&assets.color_themes) {
 					let folder: Vec<String> = [
-						assets.folder.as_str(),
 						&name,
+						assets.folder.as_str(),
 						kind,
 						corner.folder(),
 						theme.folder(),
