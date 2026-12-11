@@ -502,6 +502,21 @@ pub fn generate(
 		if !folders.contains(&phrase.folder[0]) {
 			folders.push(phrase.folder[0].clone());
 		}
+		// The labels' QR codes as assets of their own, from the phrase as
+		// typed.
+		if let Some(labeled) = &phrase.settings.labeled
+			&& let Some(assets) =
+				labeled.qr.as_ref().and_then(|qr| qr.assets.as_ref())
+		{
+			documents.extend(crate::labeled::codes(
+				labeled,
+				&phrase.value,
+				background,
+			));
+			if !folders.contains(&assets.folder) {
+				folders.push(assets.folder.clone());
+			}
+		}
 	}
 
 	// Characters are made as needed: every character a phrase writes, in

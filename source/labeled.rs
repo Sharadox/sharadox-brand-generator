@@ -33,8 +33,8 @@
 //! A label can be a QR code instead of text (`qr`, a template with
 //! `{whole}` and `{domain}`; Sharadox: `https://{domain}` over "Website",
 //! `mailto:{whole}` under "Email"): a square box styled like a chip
-//! (`qr.size`, outlined, radius per corner theme), with the code inside it
-//! (`qr.code` square, in `qr.palette`). The code's dark modules are traced
+//! (`qr.code` plus `qr.padding` on each side, outlined, radius per corner
+//! theme), with the code inside it (`qr.code` square, in `qr.palette`). The code's dark modules are traced
 //! into outlines (modules touching only at a corner stay apart), and their
 //! outer corners are rounded by the corner theme: a fraction of a module
 //! (`qr.moduleRadii`; Sharadox: rounded ¼, like radius 1 on a 4-unit square;
@@ -56,7 +56,7 @@ use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
 use crate::text::{guides, layer_style, written};
 use crate::theme::{ColorTheme, Palette};
-use qrcode::{Color, EcLevel, QrCode};
+use qrcode::{Color, EcLevel, QrCode, Version};
 
 /// The phrase, drawn at one text direction, font and casing.
 pub struct Phrase<'a> {
@@ -129,6 +129,273 @@ enum Content {
 	},
 }
 
+/// The QR codes of the labels as assets of their own (`qr.assets`;
+/// Sharadox: `qr-code/<website|email>/<code|box>/<corner theme>/<color
+/// theme>/foreground`), for every labeled corner theme: `code`, the code
+/// alone, `qr.code` square, no quiet zone (the box or the place it is used
+/// gives it); `box`, the code in its box, exactly as in the labels: the box
+/// `qr.code` plus `qr.padding` on each side, and its border's half width
+/// around it. The `index` layer takes the code's palette; the guides: the
+/// box, the code, then the border. On the configured backgrounds, like the
+/// icon.
+pub fn codes(
+	settings: &'static LabeledSettings,
+	text: &str,
+	background: &Input,
+) -> Vec<Document> {
+	let Some(qr) = settings.qr.as_ref() else {
+		return Vec::new();
+	};
+	let Some(assets) = qr.assets.as_ref() else {
+		return Vec::new();
+	};
+	let (contents, level, version) = codes_of(settings, text);
+	let palette = Palette::named(&qr.palette);
+	let label_palette = Palette::named(&settings.palette);
+	let mut box_style = Vec::new();
+	match settings.fill_opacity {
+		None => box_style.push(("fill".to_string(), "none".to_string())),
+		Some(opacity) => {
+			if label_palette != palette {
+				box_style.push(("fill".to_string(), label_palette.token()));
+			}
+			box_style.push(("fill-opacity".to_string(), number(opacity)));
+		}
+	}
+	box_style.push(("stroke".to_string(), label_palette.token()));
+	if settings.border_opacity != 1.0 {
+		box_style.push((
+			"stroke-opacity".to_string(),
+			number(settings.border_opacity),
+		));
+	}
+	box_style.push(("stroke-width".to_string(), number(settings.border_width)));
+	let guide = |x: f64, side: f64, radius: f64, name: &str| {
+		Node::new("rect")
+			.attribute("x", number(x))
+			.attribute("y", number(x))
+			.attribute("width", number(side))
+			.attribute("height", number(side))
+			.attribute("rx", number(radius))
+			.attribute("ry", number(radius))
+			.attribute("inkscape:label", name)
+	};
+	let mut result = Vec::new();
+	for (label, content) in settings.labels.iter().zip(&contents) {
+		let Some(content) = content else { continue };
+		let name = label.text.to_lowercase();
+		for corner_name in settings.radii.keys() {
+			let corner = CornerTheme::named(corner_name);
+			let fraction =
+				qr.module_radii.get(corner_name).copied().unwrap_or(0.0);
+			let box_radius =
+				qr.box_radii.get(corner_name).copied().unwrap_or(0.0);
+			for kind in &assets.kinds {
+				// Where the box and the code start, and the canvas side.
+				let (start, code_start, side) = match kind.as_str() {
+					"code" => (0.0, 0.0, qr.code),
+					"box" => {
+						let half = settings.border_width / 2.0;
+						(half, half + qr.padding, qr.size() + 2.0 * half)
+					}
+					other => panic!("unknown QR asset kind `{other}`"),
+				};
+				let (outlines, module) = trace(
+					content,
+					version.expect("a QR version"),
+					level,
+					qr.code,
+					(code_start, code_start),
+				);
+				let code = Node::new("path")
+					.attribute(
+						"d",
+						code_path(&outlines, 0.0, 0.0, fraction * module),
+					)
+					.attribute("inkscape:label", "code");
+				let code_guide = guide(code_start, qr.code, 0.0, "code");
+				let (index, mut template) = if kind == "box" {
+					(
+						vec![
+							guide(start, qr.size(), box_radius, "box")
+								.attribute("style", style(&box_style)),
+							code,
+						],
+						vec![
+							guide(start, qr.size(), box_radius, "box"),
+							code_guide,
+						],
+					)
+				} else {
+					(vec![code], vec![code_guide])
+				};
+				template.push(guide(0.0, side, 0.0, "border"));
+				let layers = Layers {
+					named_view: background.named_view.clone(),
+					width: side,
+					height: side,
+					inset: (0.0, 0.0),
+					index_style: vec![
+						("fill".to_string(), palette.token()),
+						("stroke".to_string(), "none".to_string()),
+						("stroke-width".to_string(), "0".to_string()),
+					],
+					index,
+					guide_stroke_width: "0.05".to_string(),
+					template,
+				};
+				for theme in ColorTheme::list(&assets.color_themes) {
+					let folder: Vec<String> = [
+						assets.folder.as_str(),
+						&name,
+						kind,
+						corner.folder(),
+						theme.folder(),
+						palette.folder(),
+					]
+					.map(String::from)
+					.to_vec();
+					result.extend(documents(
+						&folder,
+						theme,
+						&layers,
+						&assets.exports,
+					));
+					for (background_corner, canvas) in compositions(
+						&assets.backgrounds,
+						Some(corner),
+						theme,
+						None,
+					) {
+						let on_background = compose(
+							&layers,
+							&assets.folder,
+							background,
+							canvas,
+							background_corner,
+						);
+						result.extend(documents(
+							&composition_folder(
+								&folder,
+								canvas,
+								background_corner,
+								theme,
+							),
+							theme,
+							&on_background,
+							&assets.exports,
+						));
+					}
+				}
+			}
+		}
+	}
+	result
+}
+
+/// The QR codes of the labels (none for a text label), their error
+/// correction, and their version: all at the same one (the largest any of
+/// them needs), so every code has the same size.
+fn codes_of(
+	settings: &LabeledSettings,
+	text: &str,
+) -> (Vec<Option<String>>, EcLevel, Option<Version>) {
+	let contents: Vec<Option<String>> = settings
+		.labels
+		.iter()
+		.map(|label| {
+			label.qr.as_ref().map(|template| {
+				template
+					.replace("{whole}", text)
+					.replace("{domain}", domain(text))
+			})
+		})
+		.collect();
+	let level = settings
+		.qr
+		.as_ref()
+		.map(|qr| error_correction(&qr.error_correction))
+		.unwrap_or(EcLevel::M);
+	let version = contents
+		.iter()
+		.flatten()
+		.map(|content| {
+			QrCode::with_error_correction_level(content, level)
+				.expect("the QR content does not fit a QR code")
+				.version()
+		})
+		.max_by_key(|version| version.width());
+	(contents, level, version)
+}
+
+/// The outlines of a QR code `side` wide with its top left corner at
+/// `origin`, and the size of a module.
+fn trace(
+	content: &str,
+	version: Version,
+	level: EcLevel,
+	side: f64,
+	origin: (f64, f64),
+) -> (Vec<Vec<(f64, f64)>>, f64) {
+	let code = QrCode::with_version(content, version, level)
+		.expect("the QR content does not fit the QR version");
+	let modules = code.width();
+	let module = side / modules as f64;
+	let dark: Vec<bool> = code
+		.to_colors()
+		.into_iter()
+		.map(|color| color == Color::Dark)
+		.collect();
+	let outlines = outlines(&dark, modules)
+		.into_iter()
+		.map(|outline| {
+			outline
+				.into_iter()
+				.map(|(column, row)| {
+					(
+						origin.0 + column as f64 * module,
+						origin.1 + row as f64 * module,
+					)
+				})
+				.collect()
+		})
+		.collect();
+	(outlines, module)
+}
+
+/// The path of a traced code, moved by (`dx`, `dy`), its outer corners
+/// rounded by `radius`.
+fn code_path(
+	outlines: &[Vec<(f64, f64)>],
+	dx: f64,
+	dy: f64,
+	radius: f64,
+) -> String {
+	round(
+		&outlines
+			.iter()
+			.map(|outline| {
+				outline
+					.iter()
+					.enumerate()
+					.map(|(index, &(x, y))| {
+						format!(
+							"{} {} {}",
+							if index == 0 { "M" } else { "L" },
+							number(x + dx),
+							number(y + dy)
+						)
+					})
+					.collect::<Vec<_>>()
+					.join(" ")
+					+ " Z"
+			})
+			.collect::<Vec<_>>()
+			.join(" "),
+		radius,
+	)
+}
+
 /// The text after the last `@` (a domain).
 fn domain(text: &str) -> &str {
 	text.rsplit_once('@').map_or(text, |(_, domain)| domain)
@@ -150,32 +417,8 @@ pub fn generate(
 	background: &Input,
 ) -> Vec<Document> {
 	let gap = settings.gap;
-	// The QR codes: their contents, all at the same version (the largest
-	// any of them needs), so every box has the same size.
-	let contents: Vec<Option<String>> = settings
-		.labels
-		.iter()
-		.map(|label| {
-			label.qr.as_ref().map(|template| {
-				template
-					.replace("{whole}", phrase.text)
-					.replace("{domain}", domain(phrase.text))
-			})
-		})
-		.collect();
+	let (contents, level, version) = codes_of(settings, phrase.text);
 	let qr_settings = settings.qr.as_ref();
-	let level = qr_settings
-		.map(|qr| error_correction(&qr.error_correction))
-		.unwrap_or(EcLevel::M);
-	let version = contents
-		.iter()
-		.flatten()
-		.map(|content| {
-			QrCode::with_error_correction_level(content, level)
-				.expect("the QR content does not fit a QR code")
-				.version()
-		})
-		.max_by_key(|version| version.width());
 	let text_font = Font::load(
 		Typeface::named(&settings.typeface),
 		Weight::named(&settings.weight),
@@ -199,7 +442,7 @@ pub fn generate(
 			// a QR label is a square box instead.
 			let scale = settings.scale;
 			let (width, chip_height) = match (content, qr_settings) {
-				(Some(_), Some(qr)) => (qr.size, qr.size),
+				(Some(_), Some(qr)) => (qr.size(), qr.size()),
 				_ => (
 					layout.width * scale + 2.0 * settings.padding,
 					LINE_HEIGHT * scale,
@@ -262,40 +505,14 @@ pub fn generate(
 				)),
 				Some(content) => {
 					let settings = qr_settings.expect("a label QR needs `qr`");
-					let code = QrCode::with_version(
+					let (outlines, module) = trace(
 						content,
 						version.expect("a QR version"),
 						level,
-					)
-					.expect("the QR content does not fit the QR version");
-					let modules = code.width();
-					let module = settings.code / modules as f64;
-					let origin = (
-						middle - settings.code / 2.0,
-						top + (settings.size - settings.code) / 2.0,
+						settings.code,
+						(middle - settings.code / 2.0, top + settings.padding),
 					);
-					let dark: Vec<bool> = code
-						.to_colors()
-						.into_iter()
-						.map(|color| color == Color::Dark)
-						.collect();
-					Content::Qr {
-						outlines: outlines(&dark, modules)
-							.into_iter()
-							.map(|outline| {
-								outline
-									.into_iter()
-									.map(|(column, row)| {
-										(
-											origin.0 + column as f64 * module,
-											origin.1 + row as f64 * module,
-										)
-									})
-									.collect()
-							})
-							.collect(),
-						module,
-					}
+					Content::Qr { outlines, module }
 				}
 			};
 			Label {
@@ -478,33 +695,8 @@ pub fn generate(
 							.get(corner_name)
 							.copied()
 							.unwrap_or(0.0);
-						let code = round(
-							&outlines
-								.iter()
-								.map(|outline| {
-									outline
-										.iter()
-										.enumerate()
-										.map(|(index, &(x, y))| {
-											format!(
-												"{} {} {}",
-												if index == 0 {
-													"M"
-												} else {
-													"L"
-												},
-												number(x + dx),
-												number(y + dy)
-											)
-										})
-										.collect::<Vec<_>>()
-										.join(" ")
-										+ " Z"
-								})
-								.collect::<Vec<_>>()
-								.join(" "),
-							fraction * module,
-						);
+						let code =
+							code_path(outlines, dx, dy, fraction * module);
 						let palette = Palette::named(&qr.palette);
 						let mut code_node =
 							Node::new("path").attribute("d", code);
@@ -524,7 +716,7 @@ pub fn generate(
 							chip(box_radius, "box"),
 							code_node.attribute("inkscape:label", "code"),
 						]));
-						let inset = (qr.size - qr.code) / 2.0;
+						let inset = qr.padding;
 						template.push(
 							Node::new("g")
 								.attribute(
