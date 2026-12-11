@@ -216,10 +216,14 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   description (both languages, all 3 icon corners), back = the QR-code email
   (all 3 corners); `black` and `white`; square background only; both 60 mm
   wide, so the QR codes (error correction L: 25×25 modules) are 8 mm with
-  0.32 mm modules. Each side is its own `index.pdf`. Print colors are black
-  ink only: `black` background K100, foreground/brand 0, middleground K41;
-  `white` foreground/brand K100, middleground K68 (the screen grays matched
-  through the FOGRA39 profile; K37 would print lighter). On the card the
+  0.32 mm modules. Each side is its own `index.pdf`. Print colors are what
+  Illustrator's automatic conversion gives (user rule, 2026-12-11: design in
+  RGB, convert like Illustrator): sRGB → FOGRA39 (`Coated_Fogra39L_VIGC_300`),
+  relative colorimetric with black point compensation, whole percentages.
+  `black`: background C72 M62 Y52 K100 (rich black), foreground/brand 0,
+  middleground C31 M24 Y24 K20; `white`: foreground/brand C72 M62 Y52 K100,
+  middleground C37 M31 Y29 K59. The profile is X-Rite's, so it is not in the
+  repo; recompute with Pillow ImageCms when a palette changes. On the card the
   15% lines and QR boxes become `middleground` (print has no transparency).
 
 ### Generated so far

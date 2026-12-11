@@ -13,10 +13,10 @@
 				"middleground": "#a1a1a1"
 			},
 			"cmyk": {
-				"background": [0, 0, 0, 100],
+				"background": [72, 62, 52, 100],
 				"foreground": [0, 0, 0, 0],
 				"brand": [0, 0, 0, 0],
-				"middleground": [0, 0, 0, 41]
+				"middleground": [31, 24, 24, 20]
 			}
 		},
 		{
@@ -29,9 +29,9 @@
 			},
 			"cmyk": {
 				"background": [0, 0, 0, 0],
-				"foreground": [0, 0, 0, 100],
-				"brand": [0, 0, 0, 100],
-				"middleground": [0, 0, 0, 68]
+				"foreground": [72, 62, 52, 100],
+				"brand": [72, 62, 52, 100],
+				"middleground": [37, 31, 29, 59]
 			}
 		},
 		{ "name": "inherit", "light": "white", "dark": "black" }
