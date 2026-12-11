@@ -230,9 +230,43 @@ pub struct Backgrounds {
 	/// themes (the icon), a list per asset corner theme.
 	pub corner_themes: CornerSelection,
 	/// Each canvas (`padded` or a ratio), with the color themes made on it.
-	pub canvases: BTreeMap<String, Vec<String>>,
+	pub canvases: BTreeMap<String, CanvasSelection>,
 	/// Only these logotype directions (none: every direction).
 	pub directions: Option<Vec<String>>,
+}
+
+/// The color themes made on a canvas: a list, or a list with the logotype
+/// directions made on it (none: every direction the backgrounds allow).
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum CanvasSelection {
+	Themes(Vec<String>),
+	Detailed(DetailedCanvas),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DetailedCanvas {
+	pub color_themes: Vec<String>,
+	pub directions: Option<Vec<String>>,
+}
+
+impl CanvasSelection {
+	pub fn themes(&self) -> &[String] {
+		match self {
+			CanvasSelection::Themes(list) => list,
+			CanvasSelection::Detailed(detailed) => &detailed.color_themes,
+		}
+	}
+
+	pub fn directions(&self) -> Option<&[String]> {
+		match self {
+			CanvasSelection::Themes(_) => None,
+			CanvasSelection::Detailed(detailed) => {
+				detailed.directions.as_deref()
+			}
+		}
+	}
 }
 
 #[derive(Deserialize)]
@@ -584,9 +618,16 @@ impl Configuration {
 					}
 				}
 			}
-			for (canvas, list) in &backgrounds.canvases {
+			for (canvas, selection) in &backgrounds.canvases {
 				known("canvas", canvases.clone(), std::slice::from_ref(canvas));
-				known("color theme", themes.clone(), list);
+				known("color theme", themes.clone(), selection.themes());
+				if let Some(directions) = selection.directions() {
+					known(
+						"logotype direction",
+						crate::logotype::DIRECTIONS.to_vec(),
+						directions,
+					);
+				}
 			}
 			if let Some(directions) = &backgrounds.directions {
 				known(

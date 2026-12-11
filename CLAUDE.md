@@ -177,8 +177,9 @@ name used must be defined, or the run stops. Sharadox has no
 square PNGs) and `favicon` (sizes packed into `favicon.ico`), the last two on
 square canvases only. `backgrounds`: `cornerThemes` (a list, or a list per
 asset corner theme for the icon), `canvases` (each canvas → the color
-themes made on it; a canvas left out gets no composition) and, for the
-logotype, optional `directions` (only those logotype directions). A
+themes made on it, or `{ colorThemes, directions }` to make it only for
+those logotype directions; a canvas left out gets no composition) and, for
+the logotype, optional `directions` (only those logotype directions). A
 `logotype.add` selection can have its own `backgrounds`, added to the
 logotype's for the logotype with that phrase.
 
