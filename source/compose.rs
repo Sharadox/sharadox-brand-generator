@@ -55,8 +55,14 @@ pub fn compositions(
 			backgrounds
 				.canvases
 				.get(canvas.name())
-				.is_some_and(|themes| {
-					themes.iter().any(|name| name == theme.folder())
+				.is_some_and(|selection| {
+					selection.themes().iter().any(|name| name == theme.folder())
+						&& match (selection.directions(), direction) {
+							(Some(directions), Some(direction)) => {
+								directions.iter().any(|name| name == direction)
+							}
+							_ => true,
+						}
 				})
 		})
 		.collect();
