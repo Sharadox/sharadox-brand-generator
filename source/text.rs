@@ -408,7 +408,8 @@ impl Asset<'_> {
 				template: self.template.clone(),
 			};
 			result.extend(documents(&path, theme, &alone, exports));
-			for (corner, canvas) in compositions(backgrounds, None, theme) {
+			for (corner, canvas) in compositions(backgrounds, None, theme, None)
+			{
 				let on_background = compose(
 					&alone,
 					self.label,
@@ -500,6 +501,24 @@ pub fn generate(
 	for phrase in phrases {
 		if !folders.contains(&phrase.folder[0]) {
 			folders.push(phrase.folder[0].clone());
+		}
+		// The labels' QR codes as assets of their own, from the phrase as
+		// typed.
+		if let Some(labeled) = &phrase.settings.labeled
+			&& labeled.qr.as_ref().is_some_and(|qr| qr.assets.is_some())
+		{
+			documents.extend(crate::labeled::codes(
+				labeled,
+				&phrase.value,
+				background,
+			));
+			// Each label's folder (`website`, `email`) holds its code.
+			for label in &labeled.labels {
+				let name = label.text.to_lowercase();
+				if label.qr.is_some() && !folders.contains(&name) {
+					folders.push(name);
+				}
+			}
 		}
 	}
 

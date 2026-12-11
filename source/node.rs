@@ -48,6 +48,24 @@ impl Node {
 		self
 	}
 
+	/// An attribute's value.
+	pub fn get(&self, key: &str) -> Option<&str> {
+		self.attributes
+			.iter()
+			.find(|(name, _)| name == key)
+			.map(|(_, value)| value.as_str())
+	}
+
+	/// Changes an attribute's value, in place (it must exist).
+	pub fn set(&mut self, key: &str, value: String) {
+		let attribute = self
+			.attributes
+			.iter_mut()
+			.find(|(name, _)| name == key)
+			.expect("no such attribute");
+		attribute.1 = value;
+	}
+
 	/// Calls `change` on every attribute value of this node and its children.
 	pub fn map_values(&mut self, change: &impl Fn(&str) -> String) {
 		for (_, value) in self.attributes.iter_mut() {

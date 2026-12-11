@@ -26,6 +26,7 @@ mod input;
 mod labeled;
 mod logotype;
 mod node;
+mod print;
 mod production;
 mod skeleton;
 mod text;
@@ -181,7 +182,17 @@ fn main() {
 			}
 		}
 		let index = production::index(&document.tree, document.theme);
-		std::fs::write(folder.join("index.svg"), node::serialize(&index))
+		let index = node::serialize(&index);
+		if let Some(canvas) = print_canvas(&document.folder)
+			&& !document.theme.follows_system()
+		{
+			std::fs::write(
+				folder.join("index.pdf"),
+				print::pdf(&index, canvas, document.theme),
+			)
+			.expect("cannot write index.pdf");
+		}
+		std::fs::write(folder.join("index.svg"), index)
 			.expect("cannot write index.svg");
 	}
 	// No trailing newline: each file holds exactly its text. The phrase
@@ -252,6 +263,23 @@ fn main() {
 /// the canvas is already that big (the ratio canvases keep their own size).
 /// Square canvases also get the asset's configured extra sizes and favicon
 /// (Sharadox: icons only, 16, 32, 48, 180, 192 and 512, favicon 16, 32, 48).
+/// The print canvas of a composition folder's main variant
+/// (`…/add/background/<print canvas>/…`, not a template), which gets a PDF.
+fn print_canvas(folder: &[String]) -> Option<&'static config::CanvasSettings> {
+	if folder.last().is_some_and(|part| part == "template") {
+		return None;
+	}
+	folder.windows(3).find_map(|parts| {
+		if parts[0] != "add" || parts[1] != "background" {
+			return None;
+		}
+		config::get()
+			.canvases
+			.iter()
+			.find(|canvas| canvas.name == parts[2] && canvas.print.is_some())
+	})
+}
+
 fn job(folder: PathBuf, document: &Document) -> Job {
 	let side = config::get().png.longest_side;
 	let longest = document.width.max(document.height);

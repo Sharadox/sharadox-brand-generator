@@ -5,8 +5,12 @@
 //! without its empty top and bottom (`Layers::inset`, a text line's outer
 //! parts), so the padding and centering are measured to the letters. The ratio canvases (`1x1`, `16x9`, `9x16` by default) are
 //! configured with their pixel size.
+//!
+//! A print canvas (`business-card`) is configured in millimeters, bleed
+//! included, with a fixed asset width; the asset must stay inside its safe
+//! area (bleed + safe margin from the edge).
 
-use crate::config;
+use crate::config::{self, PrintCanvas};
 use crate::node::number;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,6 +48,16 @@ impl Canvas {
 		}
 	}
 
+	/// The print settings of a print canvas.
+	pub fn print(self) -> Option<&'static PrintCanvas> {
+		match self {
+			Canvas::Padded => None,
+			Canvas::Ratio(index) => {
+				config::get().canvases[index].print.as_ref()
+			}
+		}
+	}
+
 	/// The canvas size for an asset of the given size.
 	pub fn size(self, width: f64, height: f64) -> (f64, f64) {
 		match self {
@@ -71,10 +85,14 @@ impl Canvas {
 					scale: 1.0,
 				}
 			}
-			Canvas::Ratio(_) => {
+			Canvas::Ratio(index) => {
+				let settings = &config::get().canvases[index];
 				let (canvas_width, canvas_height) = self.size(width, height);
-				let scale = (canvas_width / 2.0 / width)
-					.min(canvas_height / 2.0 / height);
+				let scale = match settings.asset_width {
+					Some(asset_width) => asset_width / width,
+					None => (canvas_width / 2.0 / width)
+						.min(canvas_height / 2.0 / height),
+				};
 				Transform {
 					x: (canvas_width - width * scale) / 2.0,
 					y: (canvas_height - height * scale) / 2.0,

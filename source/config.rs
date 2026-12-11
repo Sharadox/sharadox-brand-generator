@@ -102,6 +102,25 @@ pub struct Configuration {
 	#[serde(default)]
 	pub logotype: Option<LogotypeSettings>,
 	pub characters: CharacterSettings,
+	/// The print standard of the print canvases' PDFs; none: no PDFs.
+	#[serde(default)]
+	pub print: Option<PrintSettings>,
+}
+
+/// The output intent of every print PDF (PDF/X-1a:2001): a registered
+/// characterization, named, not embedded.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PrintSettings {
+	/// The registered characterization (`FOGRA39`).
+	pub output_condition_identifier: String,
+	/// Its description (`Coated FOGRA39 (ISO 12647-2:2004)`).
+	pub output_condition: String,
+	/// The registry it is in (`http://www.color.org`).
+	pub registry_name: String,
+	/// The creation date written in every PDF (year, month, day), so runs
+	/// give the same files.
+	pub date: [u32; 3],
 }
 
 /// Which palettes the Inkscape editor colors (page, grid) take.
@@ -120,6 +139,9 @@ pub struct ColorThemeSettings {
 	pub name: String,
 	#[serde(default)]
 	pub colors: BTreeMap<String, String>,
+	/// Each palette's print color, in CMYK percentages (print canvases).
+	#[serde(default)]
+	pub cmyk: BTreeMap<String, [f64; 4]>,
 	pub light: Option<String>,
 	pub dark: Option<String>,
 }
@@ -154,10 +176,29 @@ pub struct WeightSettings {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct CanvasSettings {
 	pub name: String,
+	/// The size (a print canvas: in millimeters, bleed included).
 	pub width: f64,
 	pub height: f64,
+	/// The width of every asset on it (none: as large as possible within
+	/// half the canvas), centered.
+	pub asset_width: Option<f64>,
+	/// A canvas for print: it also gets a PDF.
+	pub print: Option<PrintCanvas>,
+}
+
+/// A print canvas (`business-card`): its bleed and safe area, and the
+/// palette that replaces translucent colors (print has no transparency).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PrintCanvas {
+	/// The background beyond the cut line, on every side.
+	pub bleed: f64,
+	/// The margin inside the cut line that the asset stays within.
+	pub safe: f64,
+	pub translucent: String,
 }
 
 #[derive(Deserialize)]
@@ -189,7 +230,43 @@ pub struct Backgrounds {
 	/// themes (the icon), a list per asset corner theme.
 	pub corner_themes: CornerSelection,
 	/// Each canvas (`padded` or a ratio), with the color themes made on it.
-	pub canvases: BTreeMap<String, Vec<String>>,
+	pub canvases: BTreeMap<String, CanvasSelection>,
+	/// Only these logotype directions (none: every direction).
+	pub directions: Option<Vec<String>>,
+}
+
+/// The color themes made on a canvas: a list, or a list with the logotype
+/// directions made on it (none: every direction the backgrounds allow).
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum CanvasSelection {
+	Themes(Vec<String>),
+	Detailed(DetailedCanvas),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DetailedCanvas {
+	pub color_themes: Vec<String>,
+	pub directions: Option<Vec<String>>,
+}
+
+impl CanvasSelection {
+	pub fn themes(&self) -> &[String] {
+		match self {
+			CanvasSelection::Themes(list) => list,
+			CanvasSelection::Detailed(detailed) => &detailed.color_themes,
+		}
+	}
+
+	pub fn directions(&self) -> Option<&[String]> {
+		match self {
+			CanvasSelection::Themes(_) => None,
+			CanvasSelection::Detailed(detailed) => {
+				detailed.directions.as_deref()
+			}
+		}
+	}
 }
 
 #[derive(Deserialize)]
@@ -330,10 +407,11 @@ pub struct LabelSettings {
 pub struct QrSettings {
 	/// The palette of the code (its dark modules).
 	pub palette: String,
-	/// The side of the box.
-	pub size: f64,
-	/// The side of the code, centered in the box.
+	/// The side of the code.
 	pub code: f64,
+	/// The space between the code and its box (the box's side is the code
+	/// plus twice this).
+	pub padding: f64,
 	/// `L`, `M`, `Q` or `H`.
 	pub error_correction: String,
 	/// The box corner radius per corner theme (none: sharp). Sharadox: the
@@ -342,6 +420,30 @@ pub struct QrSettings {
 	/// The radius of the code's outer corners per corner theme, as a
 	/// fraction of a module (none: sharp).
 	pub module_radii: BTreeMap<String, f64>,
+	/// The codes as assets of their own (none: only as labels); see
+	/// `labeled::codes`.
+	#[serde(default)]
+	pub assets: Option<QrAssets>,
+}
+
+impl QrSettings {
+	/// The side of the box.
+	pub fn size(&self) -> f64 {
+		self.code + 2.0 * self.padding
+	}
+}
+
+/// The QR codes on their own: `<label>/<folder>/<code|box>/<corner
+/// theme>/<color theme>/<palette>`, in the labeled corner themes.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QrAssets {
+	pub folder: String,
+	/// `code` (the code alone) and `box` (the code in its box).
+	pub kinds: Vec<String>,
+	pub color_themes: Vec<String>,
+	pub exports: Exports,
+	pub backgrounds: Option<Backgrounds>,
 }
 
 #[derive(Deserialize)]
@@ -383,6 +485,9 @@ pub struct PhraseSelection {
 	pub weights: Option<Vec<String>>,
 	pub casings: Option<Vec<String>>,
 	pub palettes: Option<Vec<String>>,
+	/// More backgrounds for the logotype with this phrase, besides the
+	/// logotype's own.
+	pub backgrounds: Option<Backgrounds>,
 }
 
 impl AddedPhrase {
@@ -513,11 +618,43 @@ impl Configuration {
 					}
 				}
 			}
-			for (canvas, list) in &backgrounds.canvases {
+			for (canvas, selection) in &backgrounds.canvases {
 				known("canvas", canvases.clone(), std::slice::from_ref(canvas));
-				known("color theme", themes.clone(), list);
+				known("color theme", themes.clone(), selection.themes());
+				if let Some(directions) = selection.directions() {
+					known(
+						"logotype direction",
+						crate::logotype::DIRECTIONS.to_vec(),
+						directions,
+					);
+				}
+			}
+			if let Some(directions) = &backgrounds.directions {
+				known(
+					"logotype direction",
+					crate::logotype::DIRECTIONS.to_vec(),
+					directions,
+				);
 			}
 		};
+		for canvas in &self.canvases {
+			if let Some(print) = &canvas.print {
+				known(
+					"palette",
+					palettes.clone(),
+					std::slice::from_ref(&print.translucent),
+				);
+				assert!(
+					self.print.is_some(),
+					"the print canvas `{}` needs `print`",
+					canvas.name
+				);
+			}
+		}
+		for theme in &self.color_themes {
+			let keys: Vec<String> = theme.cmyk.keys().cloned().collect();
+			known("palette", palettes.clone(), &keys);
+		}
 		known(
 			"palette",
 			palettes.clone(),
@@ -599,6 +736,19 @@ impl Configuration {
 							radii.keys().cloned().collect();
 						known("corner theme", corners.clone(), &radii);
 					}
+					if let Some(assets) = &qr.assets {
+						known(
+							"QR asset kind",
+							vec!["code", "box"],
+							&assets.kinds,
+						);
+						known(
+							"color theme",
+							themes.clone(),
+							&assets.color_themes,
+						);
+						backgrounds(&assets.backgrounds);
+					}
 				}
 				backgrounds(&labeled.backgrounds);
 			}
@@ -632,6 +782,7 @@ impl Configuration {
 							known(kind, values, list);
 						}
 					}
+					backgrounds(&selection.backgrounds);
 				}
 			}
 			known(
