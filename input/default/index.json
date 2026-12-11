@@ -196,7 +196,7 @@
 				"qr": {
 					"palette": "foreground",
 					"size": 48,
-					"code": 32,
+					"code": 40,
 					"errorCorrection": "L",
 					"boxRadii": { "square": 0, "rounded": 1.5, "circle": 3 },
 					"moduleRadii": { "square": 0, "rounded": 0.25, "circle": 0.5 }
