@@ -207,7 +207,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   `qrcode` crate). The box is `qr.code` (40) plus `qr.padding` (4) on each
   side.
 - QR codes on their own (`labeled.qr.assets`; user rule, 2026-12-11), for use
-  outside the cards: `qr-code/<website|email>/<code|box>/<square|rounded|circle>/<black|white>/foreground`;
+  outside the cards: `<website|email>/qr-code/<code|box>/<square|rounded|circle>/<black|white>/foreground`;
   `code` = the code alone (40×40, no quiet zone), `box` = the code in its box,
   exactly as in the labels (49×49: the 48 box and half its 1px border); PNG;
   backgrounds like the icon (`square`), `padded`, `1x1`, `16x9`, `9x16`. The
