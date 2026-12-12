@@ -1,16 +1,16 @@
 //! The background, made from its own input: alone on every canvas, and as
 //! the base that other assets are added to (`add/background/…`).
 //!
-//! Generated folders: `background/[<ratio>/]<corner theme>/<color
-//! theme>/<palette>`, as configured (`background` in `config.rs`).
+//! Generated folders: `background/[<ratio>/]<corner style>/<color
+//! style>/<palette>`, as configured (`background` in `config.rs`).
 //!
-//! The input is `input/background/<sharp corner theme>/<color
-//! theme>/<palette>/add/template/inkscape.svg`, drawn in any color theme;
+//! The input is `input/background/<sharp corner style>/<color
+//! style>/<palette>/add/template/inkscape.svg`, drawn in any color style;
 //! without it, the built-in default
 //! (`input/default/background/square/black/background/add/template/inkscape.svg`:
 //! the padded canvas filled with the background color) is used.
 //!
-//! The color themes are configured (Sharadox: `black` and `white`; `inherit`
+//! The color styles are configured (Sharadox: `black` and `white`; `inherit`
 //! exists only on icons).
 //!
 //! The input is the padded background: an asset plus the padding on every
@@ -21,21 +21,21 @@
 
 use crate::canvas::Canvas;
 use crate::config;
-use crate::corner::CornerTheme;
+use crate::corner::CornerStyle;
 use crate::input::Input;
 use crate::node::{Node, number};
 use crate::skeleton::{Document, Layers, documents};
-use crate::theme::{ColorTheme, Palette};
+use crate::style::{ColorStyle, Palette};
 
 /// The background fitted to the canvas of an asset of the given size, in a
-/// corner theme. Its corner radius depends only on the background: the
-/// corner theme radius × the scale of the background's own asset (the input
+/// corner style. Its corner radius depends only on the background: the
+/// corner style radius × the scale of the background's own asset (the input
 /// minus its padding, the 32×32 icon) on that canvas: 1 on the padded canvas,
 /// 16.875 on the ratio canvases. So every asset gets the same background.
 pub fn place(
 	input: &Input,
 	canvas: Canvas,
-	corner: CornerTheme,
+	corner: CornerStyle,
 	asset_width: f64,
 	asset_height: f64,
 ) -> Layers {
@@ -125,8 +125,8 @@ pub fn generate(input: &Input) -> Vec<Document> {
 	let asset_height = input.height - 2.0 * padding;
 	let palette = Palette::named(&settings.palette);
 	let mut result = Vec::new();
-	for corner in CornerTheme::list(&settings.corner_themes) {
-		for theme in ColorTheme::list(&settings.color_themes) {
+	for corner in CornerStyle::list(&settings.corner_styles) {
+		for style in ColorStyle::list(&settings.color_styles) {
 			for canvas in Canvas::all() {
 				if !settings.canvases.iter().any(|name| name == canvas.name()) {
 					continue;
@@ -136,12 +136,12 @@ pub fn generate(input: &Input) -> Vec<Document> {
 				let mut folder = vec!["background".to_string()];
 				folder.extend(canvas.folder().map(String::from));
 				folder.extend(
-					[corner.folder(), theme.folder(), palette.folder()]
+					[corner.folder(), style.folder(), palette.folder()]
 						.map(String::from),
 				);
 				result.extend(documents(
 					&folder,
-					theme,
+					style,
 					&layers,
 					&settings.exports,
 				));
@@ -152,13 +152,13 @@ pub fn generate(input: &Input) -> Vec<Document> {
 }
 
 /// The folder of an asset added to the background:
-/// `<asset folder>/add/background/[<ratio>/]<corner theme>/<color
-/// theme>/<background palette>`.
+/// `<asset folder>/add/background/[<ratio>/]<corner style>/<color
+/// style>/<background palette>`.
 pub fn composition_folder(
 	asset: &[String],
 	canvas: Canvas,
-	corner: CornerTheme,
-	theme: ColorTheme,
+	corner: CornerStyle,
+	style: ColorStyle,
 ) -> Vec<String> {
 	let mut folder = asset.to_vec();
 	folder.extend(["add", "background"].map(String::from));
@@ -166,7 +166,7 @@ pub fn composition_folder(
 	folder.extend(
 		[
 			corner.folder(),
-			theme.folder(),
+			style.folder(),
 			config::get().background.palette.as_str(),
 		]
 		.map(String::from),

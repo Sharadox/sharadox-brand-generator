@@ -1,54 +1,93 @@
-# Sharadox Brand Generator — agent guide
+# sharadox-brand-generator: agent guide
 
-This file is the source of truth for how this project is organized and written.
-Read it fully before touching anything. When something is not covered here,
-look at the code (`source/`). If it is still unclear, ask the user instead of
-inventing; the user prefers being asked before you act when you are unsure.
+The guide for any agent (or person) working in this repository. It is vendor-neutral: an agent product that looks for
+another file name gets a local, uncommitted adapter pointing here (for Claude Code, a git-ignored `CLAUDE.md`
+containing `@AGENTS.md`).
 
-The generator builds the assets of a brand repository (Sharadox's is
-`~/source/sharadox-brand`). That repository's `CLAUDE.md` holds the brand's
-conventions: vocabulary, path grammar, files per folder, and the brand's own
-choices. Read it too when working on output.
+## What it is for
+
+The Sharadox Brand Generator builds a brand repository's asset library from its hand-drawn inputs: every variant of the
+icon, background, name, descriptions, email address, QR codes, logotype, characters and print cards in its own folder,
+as an Inkscape SVG (`inkscape.svg`), a production SVG (`index.svg`), PNGs, favicons and print PDFs. It is
+brand-agnostic; its default configuration is Sharadox's. The brands it builds are
+[sharadox-brand](https://github.com/Sharadox/sharadox-brand) and
+[micael-pires-brand](https://github.com/Sharadox/micael-pires-brand) (`../sharadox-brand`, `../micael-pires-brand`).
+Each brand's `AGENTS.md` holds its own conventions: vocabulary, path grammar, files per folder and its choices. Read it
+too when working on output.
+
+## Layout
+
+- `source/`: the Rust code (one module per file, see [Modules](#how-it-works)); Cargo's `src/` is renamed to `source/`
+  in `Cargo.toml`
+- `source/license/`: the license texts, `portuguese.md` (binding) and `english.md` (translation)
+- `input/default/`: the built-in default configuration (`index.json`, Sharadox's) and the default background input
+- `.github/`: continuous integration and Dependabot, written by the tool's `workflow-sync` from
+  `Sharadox/git-hub-action-library` (do not edit by hand)
+- `Cargo.toml`, `Cargo.lock`, `rustfmt.toml` (tabs, width 80): the Rust package
+- `package.json`: the checks as scripts (so the workspace tool can `ship` and CI can `verify`), pnpm pinned, never
+  published (`"private": true`)
+- `turbo.json`: committed here, unlike the JavaScript repositories, whose `@sharadox/turborepo-configuration-web-library`
+  kinds only know `source/**` TypeScript inputs: every task here hashes every file, so a change to `Cargo.toml` or
+  `input/` is never served from the cache
+- `prettier.config.mjs`: the organization's Prettier configuration (`@sharadox/prettier-configuration-web-library`)
+- `LICENSE.md`: the license hub; `README.md`; `SECURITY.md`; `llms.txt`: this repository summarized for language models
+
+## Commands
+
+- **Install:** `pnpm install` (pnpm is pinned in `package.json`; Node is the current LTS). Rust: `. ~/.cargo/env`.
+- **Format:** `pnpm format` (Prettier, then `cargo fmt`); `pnpm format:check` checks both.
+- **Lint:** `pnpm lint` (`cargo clippy --release --all-targets -- -D warnings`).
+- **Tests:** `pnpm test:unit` (`cargo test --release`).
+- **Every quick check at once:** `pnpm verify` (Turborepo). The tool's `ship` runs them before anything is pushed.
+- **Run on a brand:** from the brand repository (installed with `pnpm install`, so its Prettier is there):
+  `cargo run --release --manifest-path ../sharadox-brand-generator/Cargo.toml` (see [How it works](#how-it-works)).
+
+The workspace's `sharadox` program (`node ../sharadox-tool/source/command/entry/index.ts <command>`) runs the branch
+flow: `worktree-create`, `ship`, `check`, `merge`.
 
 ## Rules
 
-- Git repo `~/source/sharadox-brand-generator`, repo name
-  `sharadox-brand-generator`. Branch flow:
-  - `index` is production and `development` is integration;
-  - every task gets a `<task-name>.development` branch made from
-    `development`;
-  - commit on the task branch without asking;
-  - merge only with the user's permission;
-  - delete the task branch right after it is merged into `development`.
-- Commit messages are one past-tense sentence ending with a period. The commit
-  email is `39776725+MicaelPiresCom@users.noreply.github.com`.
-- Sharadox GitHub organization: hands off. Never change org settings, rulesets
-  or other repos. Remote: `github.com/Sharadox/sharadox-brand-generator`
-  (public); the token is in `artificial-intelligence/credential/`.
-- `index` and `development` are protected by the Sharadox ruleset: changes
-  arrive only through pull requests, which merge when the checks
-  "Branch flow" and "Verify" (`.github/workflows/continuous-integration.yml`)
-  pass. Flow: push the task branch, open a pull request into `development`
-  and squash it, delete the task branch (locally and on GitHub), then a pull
-  request from `development` into `index` (merge). Helpers (token never
-  printed): `~/source/sharadox-brand/artificial-intelligence/tool/`
-  (`github.sh`, `git-askpass.sh`, `pr-merge.sh`; `REPO=<repo name>`).
-- License: **Sharadox Open Source License 0.1.0**. `LICENCA.md` is the binding
-  Portuguese text, `LICENSE.md` is the English translation, and `NOTICE.md`
-  holds the notice. Copy the license texts verbatim from
-  `github.com/Sharadox/sharadox-open-source-license`; never edit them.
-- **Never put a brand's assets in this repository** (they are under the
-  brand's own license): only code, the default configuration and the default
-  background. Brand inputs live in the brand repository.
-- Use `·` (middle dot) as the text separator.
-- **Every change must keep Sharadox's output identical** unless the user asked
-  for a change: run on `~/source/sharadox-brand` and check `git status` there
-  shows nothing.
+Read the [workspace guide](https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md)
+(`../sharadox-tool/AGENTS.md` in the workspace) first: its rules are never broken. The ones that matter most here:
+
+- **Worktrees and the branch flow:** work in `~/source/.worktree/sharadox-brand-generator/<feature>.development`
+  (`sharadox worktree-create sharadox-brand-generator <feature>`), never in the main folder; `ship`, `check`, `merge`
+  into `development`. Never push to `index` or `development`; `index` only when the owner asks. GitHub access goes
+  through the tool (the Sharadox Automation GitHub App): no tokens or helper scripts in the repository.
+- **Test first:** write the Rust test (`#[cfg(test)] mod tests` beside the code), see it fail for the right reason,
+  then write the code. `cargo fmt --check`, `cargo clippy` with no warnings and `cargo test` always pass.
+- **Every change keeps the brands' output identical** unless the owner asked for a change: run on every brand (in a
+  worktree of each) and check `git status` there shows only the intended change. A generator change ships with the
+  brands regenerated (the brand pull requests carry the new output).
+- **Never put a brand's assets in this repository** (they are under the brand's own license): only code, the default
+  configuration and the default background. Brand inputs live in the brand repository.
+- **Names:** American English, no abbreviations, kebab case; "styles", never "themes" (color, corner and typeface
+  styles). `·` (middle dot) is the text separator. No Python in the repository.
+- **Secrets:** never printed, never committed. Nothing that costs money without the owner's yes.
+- **License:** Sharadox Verifiable Source License (Licença de Código Verificável Sharadox), written by the tool's
+  `license-update`: `LICENSE.md` is the only license file at the root; the texts are in `source/license/`.
+  `package.json` says `"license": "SEE LICENSE IN LICENSE.md"`, and `Cargo.toml` `license-file = "LICENSE.md"`.
+
+## Specialist agent
+
+An agent opened in this repository is its **specialist** (the three brand repositories share one in practice). It takes
+work from the **orchestrator**, the agent at the workspace root, and:
+
+1. plans the work here and sends the orchestrator, in one round, anything only the owner can answer (each question with
+   a proposed default; the owner answers in batches, "1. ok 2. …"; don't over-explain with numbers);
+2. may split the work among **doer** agents, each on its own `<feature>.development` worktree, test first;
+3. reviews their work against this file and the workspace guide and ships it with the tool (`ship`, `check`, `merge`),
+   together with the brands' regenerated output;
+4. reports back: what changed, the pull requests and their checks, links to the regenerated assets, anything left for
+   the owner.
+
+It changes only this repository and the brand repositories: work another repository needs goes back to the
+orchestrator.
 
 ## How it works
 
 Rust. The code lives in `source/` rather than Cargo's default `src/`,
-following the user's naming rule. It is formatted with `cargo fmt`, using tabs
+following the naming rule. It is formatted with `cargo fmt`, using tabs
 and a width of 80 (`rustfmt.toml`), and must pass `cargo clippy` with no
 warnings.
 
@@ -83,10 +122,13 @@ What a run does:
    character folder (a single character, or a named one: `full-stop`, `at-sign`). Never hand-edit
    files in them; change the generator, the configuration or the input
    instead.
-4. Writes `inkscape.svg` (tokens become the color theme's hex) and
+4. Writes `inkscape.svg` (tokens become the color style's hex) and
    `index.svg`, and the `index.txt` files (the phrase inputs, copied, and the
    separator).
-5. Runs Prettier over the generated folders.
+5. Runs Prettier over the generated folders: the brand repository's own
+   (`node_modules/prettier`, from its `pnpm install`) with its
+   `prettier.config.mjs`, so the output passes the brand's `format:check`
+   (`PRETTIER=<path to prettier.cjs>` points at another one).
 6. Exports the PNGs with Inkscape in parallel, from each `inkscape.svg`. Every
    run gets its own `--app-id-tag`, because parallel instances sharing one
    D-Bus ID crash. Then it packs `favicon.ico` with `magick`.
@@ -100,12 +142,12 @@ Modules:
 | `main.rs`       | orchestration, generated folders, which PNGs each folder gets          |
 | `config.rs`     | the brand configuration: defaults, `input/index.json`, name checks     |
 | `node.rs`       | the XML tree, `style` helpers, number formatting, serialization        |
-| `theme.rs`      | color themes, palettes, token resolution, `rgb()`                      |
+| `style.rs`      | color styles, palettes, token resolution, `rgb()`                      |
 | `canvas.rs`     | padded/ratio canvases, placement math, guide stroke width              |
 | `compose.rs`    | adding an asset to a background (`add/background/…`)                   |
 | `font.rs`       | typefaces, weights, casings; shaping, outlines, ink extents            |
 | `text.rs`       | phrases (name, descriptions) and their characters                      |
-| `corner.rs`     | corner themes: rounding artwork corners and guide shapes               |
+| `corner.rs`     | corner styles: rounding artwork corners and guide shapes               |
 | `skeleton.rs`   | the fixed `inkscape.svg` skeleton, variants, rectangles, canvas guides |
 | `input.rs`      | finds and reads a hand-drawn input (artwork and guides)                |
 | `production.rs` | `inkscape.svg` tree → `index.svg` tree                                 |
@@ -117,9 +159,9 @@ Modules:
 ### Inputs
 
 All in the brand repository's `source/generator/input/`. An input is drawn in the sharp corner
-theme (radius 0, `square`) and in **any color theme with colors of its own**
+style (radius 0, `square`) and in **any color style with colors of its own**
 (`black` or `white`); the generator finds which one by its path and reads the
-colors with that theme. Two inputs of one asset (two color themes) stop the
+colors with that style. Two inputs of one asset (two color styles) stop the
 run. Inputs are the `add/template` version (artwork and guides visible).
 
 | Input          | Path                                                                    | Without it                                         |
@@ -158,26 +200,26 @@ name used must be defined, or the run stops. Sharadox has no
 | `palettes`     | the color roles (`background`, `foreground`, `brand`, `middleground`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `guide`        | guide color (`#00ffff`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `editor`       | palettes of the Inkscape page and grid (`background`, `foreground`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `colorThemes`  | each with `colors` per palette (`black`, `white`) and their print `cmyk` (percentages), or a `light`/`dark` pair (`inherit` = `white` + `black`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `cornerThemes` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `colorStyles`  | each with `colors` per palette (`black`, `white`) and their print `cmyk` (percentages), or a `light`/`dark` pair (`inherit` = `white` + `black`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `cornerStyles` | name and radius (`square` 0, `rounded` 1, `circle` 2); one must have radius 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `typefaces`    | name, CSS family, font file with `{weight}` (`sans-serif` = Geist, the default; `monospace` = Geist Mono)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `weights`      | name, CSS value, file part (`text` 400 Regular, `interactive` 500 Medium, `emphasis` 600 SemiBold)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `padding`      | padding of the `padded` canvas (16), measured to a text's middle parts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `canvases`     | ratio canvases and pixel sizes (`1x1` 1080², `16x9` 1920×1080, `9x16` 1080×1920); optional `assetWidth` (every asset on it that wide) and `print` (`bleed`, `safe`, `translucent` palette): a print canvas in millimeters (`business-card` 89×59)                                                                                                                                                                                                                                                                                                                                                                                             |
 | `png`          | `longestSide` of `index.png` (1080)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `separator`    | default text separator (`·`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `icon`         | palette, corner themes, color themes, `exports`, `backgrounds` (per icon corner theme; per canvas, the color themes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `background`   | palette, corner themes, color themes, canvases, `exports`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `phrases`      | per phrase (optional `labeled`, see `labeled.rs`; its `qr` has `code` (the drawing size), `display` (the size shown in labels), `padding`, radii and optional `assets`: the codes on their own): text `directions` (`left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`: stacked letters; optional `reversed` makes the last two follow their direction; labels only on `left-to-right`), typefaces, weights, casings, color themes, palettes, `exports`, optional `backgrounds`. A phrase can be listed more than once: each entry is one variant set (all combinations of its lists); a folder two sets make is written once |
-| `logotype`     | optional: phrase, palette, gap, `addGap`, `add` (phrases added below: a name, or `{ phrase, typefaces?, weights?, casings?, palettes? }` to keep only those variants), directions, icon corner themes, color themes, `exports`, `backgrounds` (like `icon`)                                                                                                                                                                                                                                                                                                                                                                                   |
+| `icon`         | palette, corner styles, color styles, `exports`, `backgrounds` (per icon corner style; per canvas, the color styles)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `background`   | palette, corner styles, color styles, canvases, `exports`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `phrases`      | per phrase (optional `labeled`, see `labeled.rs`; its `qr` has `code` (the drawing size), `display` (the size shown in labels), `padding`, radii and optional `assets`: the codes on their own): text `directions` (`left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`: stacked letters; optional `reversed` makes the last two follow their direction; labels only on `left-to-right`), typefaces, weights, casings, color styles, palettes, `exports`, optional `backgrounds`. A phrase can be listed more than once: each entry is one variant set (all combinations of its lists); a folder two sets make is written once |
+| `logotype`     | optional: phrase, palette, gap, `addGap`, `add` (phrases added below: a name, or `{ phrase, typefaces?, weights?, casings?, palettes? }` to keep only those variants), directions, icon corner styles, color styles, `exports`, `backgrounds` (like `icon`)                                                                                                                                                                                                                                                                                                                                                                                   |
 | `print`        | the PDF/X-1a output intent (`FOGRA39`, registry `http://www.color.org`) and the `date` written in every PDF                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `characters`   | `exports` and optional `backgrounds` of the characters (their variants follow the phrases)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-`exports`: `png` (`index.png`; never on light/dark themes), `sizes` (extra
+`exports`: `png` (`index.png`; never on light/dark styles), `sizes` (extra
 square PNGs) and `favicon` (sizes packed into `favicon.ico`), the last two on
-square canvases only. `backgrounds`: `cornerThemes` (a list, or a list per
-asset corner theme for the icon), `canvases` (each canvas → the color
-themes made on it, or `{ colorThemes, directions }` to make it only for
+square canvases only. `backgrounds`: `cornerStyles` (a list, or a list per
+asset corner style for the icon), `canvases` (each canvas → the color
+styles made on it, or `{ colorStyles, directions }` to make it only for
 those logotype directions; a canvas left out gets no composition) and, for
 the logotype, optional `directions` (only those logotype directions). A
 `logotype.add` selection can have its own `backgrounds`, added to the
@@ -192,7 +234,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
 - Backgrounds are `square` only (user rule, 2026-12-10): rounded and circle
   backgrounds (the icon's radius scaled up) were too alike to tell apart, and
   platforms crop icons into their own shapes. The generator can still make
-  them: list them in `backgrounds.cornerThemes` or `background.cornerThemes`.
+  them: list them in `backgrounds.cornerStyles` or `background.cornerStyles`.
 - Background: `background`; `square`; `black`, `white`; padded, 1x1,
   16x9, 9x16; PNG.
 - Name: `sans-serif`, `emphasis` weight, `emphasis` casing (`Sharadox`),
@@ -233,7 +275,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   middleground C31 M24 Y24 K20; `white`: foreground/brand K100 (pure black:
   small text and thin shapes on a light background stay crisp; user rule,
   2026-12-12), middleground C37 M31 Y29 K59. The profile is X-Rite's, so it is not in the
-  repo; recompute with Pillow ImageCms when a palette changes. On the card the
+  repo; recompute them when a palette changes (see [Print colors](#print-colors)). On the card the
   15% lines and QR boxes become `middleground` (print has no transparency).
 
 ### Generated so far
@@ -250,24 +292,24 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   background are generated **individually** from their own inputs; a
   composition is made by **adding** them:
   - the canvas is the background placed for the asset's size, in the same
-    color theme and the configured corner theme;
+    color style and the configured corner style;
   - `index`: the asset's layer style; the background's elements first, with
     the background's own layer properties that differ moved onto them
     (`fill: {background}`), then the asset, transformed;
   - `template`: the asset's guides in a transformed group, then the
     background's guides (`border` stays last).
-- **Corner themes**: see
+- **Corner styles**: see
   [Base unit and line thickness](#base-unit-and-line-thickness).
 - **Text** (`text.rs`, `font.rs`):
   - Text separator (no trailing newline): `text/separator/index/index.txt` =
     the bare separator (input or `·`); `text/separator/index.txt` = with a
     space on each side: `·`.
   - Characters are **made as needed**: every character a phrase writes, only
-    in the variants that phrase uses (typeface, weight, color theme, palette),
-    at `<character>/<text direction>/<typeface>/<weight>/[<lowercase|uppercase>]/<color theme>/<palette>`
+    in the variants that phrase uses (typeface, weight, color style, palette),
+    at `<character>/<text direction>/<typeface>/<weight>/[<lowercase|uppercase>]/<color style>/<palette>`
     (the text directions of the phrases that use it).
   - Phrases: `<phrase>/[<item data>/]<text
-direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`. The text
+direction>/<typeface>/<weight>/<casing>/<color style>/<palette>`. The text
     direction (`directions` per phrase: `left-to-right`, `right-to-left`,
     `top-to-bottom`, `bottom-to-top`; see `text::placement`) is a folder even with one value, so the
     paths never change when more arrive (user rule, 2026-12-09). Every text has
@@ -290,9 +332,9 @@ direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`. The text
     within 0.00013, the old files' Inkscape rounding noise) before those were
     deleted from `source/old`.
 - **Logotype** (`logotype.rs`, called from `text.rs` for each font and casing
-  of its phrase): the icon (in the corner theme) and the phrase drawn exactly
+  of its phrase): the icon (in the corner style) and the phrase drawn exactly
   as in their own assets, at
-  `logotype/<direction>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<corner theme>/<color theme>/<palette>` (the direction first, like any item data; user rule, 2026-12-08).
+  `logotype/<direction>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<corner style>/<color style>/<palette>` (the direction first, like any item data; user rule, 2026-12-08).
   - Layout, gap `g` (8): `left-to-right` = icon, then the phrase at
     `translate(wi+g 0)`; `right-to-left` = the phrase, then the icon at
     `translate(wn+g 0)`; both `wi+g+wn` wide, as tall as the taller part (the
@@ -309,7 +351,7 @@ direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`. The text
     icon's guides in a `g` labeled `icon` (each translated like its
     artwork), then the `border` of the whole logotype.
   - Added phrases (`add`, Sharadox: the descriptions; user rules,
-    2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same color theme>/<its palette>`,
+    2026-12-08): `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same color style>/<its palette>`,
     then their own `add/background/…`. The phrase is scaled to the
     logotype's width (`scale(wl / wp)`) and placed `addGap` (8) below it
     (`bottom-to-top`: above it). `index`: the logotype's layer style; a `g`
@@ -373,7 +415,7 @@ direction>/<typeface>/<weight>/<casing>/<color theme>/<palette>`. The text
 - The editor settings (`sodipodi:namedview` and its `inkscape:grid`) are
   **read from the input** (`input.rs`), so an edit there (e.g. grid opacity)
   reaches every generated file on the next run. Only the colors change per
-  color theme: `pagecolor` and `inkscape:deskcolor` take the background
+  color style: `pagecolor` and `inkscape:deskcolor` take the background
   palette, and the grid `color` and `empcolor` take the foreground palette.
 - Edit the input, never a generated file: generated folders are rebuilt on
   every run.
@@ -464,7 +506,7 @@ Inkscape export (`production.rs`):
     and the child's own presentation values win. Groups with several children
     are kept, even without attributes.
 - **`inherit`**: this is the only file of an `inherit` folder.
-  - `<style>` is used only for what strictly needs CSS: the theme colors.
+  - `<style>` is used only for what strictly needs CSS: the style colors.
     Everything else stays SVG attributes.
   - No classes or ids. Rules target the highest element possible: `:root` by
     default, otherwise a structural selector such as `:root > rect` or
@@ -483,7 +525,7 @@ Inkscape export (`production.rs`):
 | `brand`        | `#ffffff` (255 255 255) | `#000000`       |
 | `middleground` | `#a1a1a1` (161 161 161) | `#5e5e5e`       |
 
-- Template guides use `#00ffff` in every color theme. It is not a palette.
+- Template guides use `#00ffff` in every color style. It is not a palette.
 - `brand` is the color the icon is drawn in. Sharadox's brand color has the
   same values as `foreground`, but it is its own palette: the icon is
   identified as `brand` (folder and token), never `foreground`. When two
@@ -502,7 +544,7 @@ Inkscape export (`production.rs`):
 - The base is the **icon: viewBox `0 0 32 32`**. Everything else is built by
   adding to it.
 - Drawn lines have a thickness of **4**, so a dot is 4×4.
-- Corner theme radius, applied to **external corners only**, never internal
+- Corner style radius, applied to **external corners only**, never internal
   ones:
   - `square` = 0;
   - `rounded` = 1;
@@ -525,15 +567,15 @@ Inkscape export (`production.rs`):
   - guides: every `rect` shape gets `rx`/`ry` = the radius, except `border`,
     which delimits the element's canvas, not its shape. Lines and circles
     don't change.
-- The icon has all 3 corner themes; the background can have them too
+- The icon has all 3 corner styles; the background can have them too
   (Sharadox: `square` only). The background's own shapes (its `background` rect, not `border`)
-  get `rx`/`ry` = the corner theme radius × the scale the background's own
+  get `rx`/`ry` = the corner style radius × the scale the background's own
   asset (the 32×32 icon) has on that canvas: 1/2 on the padded canvas and
   16.875/33.75 on `1x1`, `16x9` and `9x16`. It does not depend on what is
   placed on it, so every asset gets the same background.
-- **Pairings:** `backgrounds.cornerThemes` picks the background corner themes:
-  a list, or a list per asset corner theme (for example `rounded` →
-  `square`, `rounded`); always in the same color theme. Sharadox: `square`
+- **Pairings:** `backgrounds.cornerStyles` picks the background corner styles:
+  a list, or a list per asset corner style (for example `rounded` →
+  `square`, `rounded`); always in the same color style. Sharadox: `square`
   only, for every asset (user rule, 2026-12-10).
 
 - The current Sharadox icon is one `path` labeled `icon`, using
@@ -598,8 +640,8 @@ Inkscape export (`production.rs`):
 - The `index` layer keeps the asset's own layer style, `fill-rule` included
   (it changes nothing on the background rect).
 - The background rect is first and overrides `fill`.
-- The icon and its background always share the color theme; the corner
-  themes pair as described in [Corner themes](#base-unit-and-line-thickness);
+- The icon and its background always share the color style; the corner
+  styles pair as described in [Corner styles](#base-unit-and-line-thickness);
   the icon uses `brand` and the background uses `background`.
 - On the padded canvas the transform is just `translate(16 16)`, with no
   `style` on the guide group.
@@ -646,21 +688,17 @@ inkscape:label="<character>">`; the first has no transform), then the
 ## Formatting
 
 `cargo fmt` (tabs, width 80, `rustfmt.toml`) and `cargo clippy` with no
-warnings. Markdown and JSON are formatted with Prettier (`.prettierrc.json`),
-with the copy bundled with the VS Code extension (`PRETTIER` overrides its
-location):
-
-```sh
-node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --check CLAUDE.md README.md input/default/index.json
-```
-
-Do not run Prettier on `LICENCA.md`, `LICENSE.md` and `SECURITY.md`, which are
-verbatim copies.
+warnings. Everything else (Markdown, JSON, YAML) is formatted with the
+organization's Prettier configuration (`prettier.config.mjs`): `pnpm format`
+writes both, `pnpm format:check` checks both. The license texts in
+`source/license/` come from the license repository as they are.
 
 ## Checklist: verifying
 
-- `cargo fmt --check` and `cargo clippy` are clean.
-- A full run on `~/source/sharadox-brand` finishes with no error and leaves
+- `pnpm verify` passes (`cargo fmt --check`, Prettier, `cargo clippy`,
+  `cargo test`).
+- A full run on every brand (`sharadox-brand`, `micael-pires-brand`, each in
+  its own worktree) finishes with no error and leaves
   `git status` there empty (unless the change is meant to change the output),
   and a second run is byte-identical.
 - To test a brand configuration, commit first, add a temporary
@@ -670,17 +708,15 @@ verbatim copies.
 
 ## Playbook (how-to and gotchas, moved from the local agent memory, 2026-12-12)
 
-The user develops only on the VPS from 2026-12-12; this section carries what
-the local agent learned. Paths like `~/source/<repo>` are the local layout:
-use the VPS's own projects folder.
-
 ### Adding or changing an asset
 
 1. Ask the user all open questions first, in one numbered list with a
    proposed default for each (the user answers in batches, "1. ok 2. …").
    Don't over-explain with numbers.
-2. Branch `<task>.development` from `development` in each repo you touch (a
-   generator change and a brand change are two commits in two repos).
+2. A worktree per repository touched, on the same `<feature>.development`
+   branch (`sharadox worktree-create <repository> <feature>`): a generator
+   change and a brand change are two pull requests in two repositories. Run
+   the generator from the generator's worktree on the brand's worktree.
 3. Brand choices go in `input/default/index.json` (Sharadox) or the brand's
    `source/generator/input/index.json`, never in Rust, when config can do it.
 4. Iterate with `-- --no-image`, then a full run. Run the generator with its
@@ -691,7 +727,8 @@ use the VPS's own projects folder.
    does not stop on failure), `prettier --write` after every doc edit; rerun
    on every brand and expect `git status` clean except the intended change;
    look at a preview.
-6. Commit, merge (see "Merging"), regenerate, report.
+6. `ship`, `check`, `merge` each repository (see [Merging](#merging-github)),
+   regenerate, report.
 
 ### Previews
 
@@ -717,46 +754,41 @@ use the VPS's own projects folder.
 
 ### Merging (GitHub)
 
-- Direct pushes to `index`/`development` are rejected by the org ruleset;
-  never merge locally into them. Flow: push the task branch → pull request
-  into `development`, squash, after the checks pass → delete the task branch
-  on GitHub and locally → `git fetch --prune`, fast-forward `development` →
-  when the user says so, pull request `development` → `index` (merge commit,
-  title "Merged development into index.") → fast-forward local `index`.
-- The local helpers (gitignored `artificial-intelligence/tool/` of each brand
-  repo; recreate them on the VPS, never commit them or the token):
-  - `git-askpass.sh`: GIT_ASKPASS that answers `x-access-token` and the
-    token from the newest `artificial-intelligence/credential/*.md`
-    (`Token: …` line);
-  - `github.sh <METHOD> <path> [json]`: `curl` to
-    `api.github.com/repos/Sharadox/$REPO<path>`, `REPO` limited to an
-    allow-list of these repos;
-  - `pr-merge.sh <head> <base> <squash|merge> <title> <body>`: opens the
-    pull request (body ends with the Claude Code line), then retries
-    `PUT /pulls/<n>/merge` every 20 s for 10 minutes until the checks pass;
-    stops on failing checks, conflicts or an empty PR number.
-- The first merge try often says the checks are in progress; that's normal.
-- If a run fails midway, list the pull requests first
-  (`GET /pulls?state=all&per_page=4`) and merge an open one with a single
-  `PUT`; rerunning `pr-merge.sh` would open a duplicate.
-- Two task branches at once: check conflicts with `git merge-tree
+- Direct pushes to `index`/`development` are rejected by the organization's
+  ruleset; changes arrive only through pull requests, which merge when the
+  checks "Branch flow" and "Verify" pass. The tool does it all with the
+  Sharadox Automation GitHub App's short-lived tokens: `ship <repository>
+--title "…"` from the worktree (formats, runs the checks, commits, pushes,
+  opens the pull request), `check <branch> <repository>`, `merge <repository>
+<branch>` (squash into `development`, then removes the worktree). Taking
+  `development` to `index` waits for the owner's word.
+- Two feature branches at once: check conflicts with `git merge-tree
 --write-tree --name-only A B`; merge the first, rebase the second on the
-  new `development`, regenerate, `push --force-with-lease`, then merge.
-- Token permissions needed: Contents, Pull requests and Workflows read/write,
-  Actions read, on the three repos (sharadox-brand, sharadox-brand-generator,
-  micael-pires-brand).
+  new `development`, regenerate, push again, then merge.
 
 ### Print colors
 
 - CMYK values are what Illustrator's automatic conversion gives (user rule,
-  2026-12-11): Pillow `ImageCms.buildTransform(sRGB, FOGRA39, "RGB", "CMYK",
-RELATIVE_COLORIMETRIC, flags=BLACKPOINTCOMPENSATION)`, rounded to whole
-  percentages, with the profile `Coated_Fogra39L_VIGC_300.icc` from color.org
-  (X-Rite copyright: never commit it; download it when needed).
-- Exception (user rule, 2026-12-12): the `white` color theme's foreground
+  2026-12-11): sRGB → FOGRA39 with relative colorimetric intent and black
+  point compensation, rounded to whole percentages, with the profile
+  `Coated_Fogra39L_VIGC_300.icc` from color.org (X-Rite copyright: never
+  commit it; download it when needed). They were computed with Python
+  Pillow's `ImageCms`; Python is not allowed in the repositories, so the
+  next recompute needs another way (see [Open items](#open-items)).
+- Exception (user rule, 2026-12-12): the `white` color style's foreground
   and brand are pure black K100, so small text and QR codes on light cards
   stay crisp (no misregistration fringes). Rich black stays for the black
   card's large background. Possible follow-up offered, not decided: the
-  white theme's gray (C37 M31 Y29 K59) as black ink only.
+  white style's gray (C37 M31 Y29 K59) as black ink only.
 - Per-asset checks such as the safe area belong in `compose`, not in
   `transform` (`background::place` also uses `canvas.transform`).
+
+## Open items
+
+- The CMYK recompute (print colors) used Python Pillow `ImageCms`; it needs a
+  non-Python way when a palette next changes (for example a small Rust
+  command with a color management crate, or LittleCMS's `transicc`). Not
+  built yet.
+- Generator goal (owner, 2026-12-10): able to make every combination of every
+  axis, with the brand configuration opting in or out; not started.
+- Right-to-left text is not marked `direction: rtl` inside the SVG.

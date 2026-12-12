@@ -1,0 +1,13 @@
+# sharadox-brand-generator
+
+> Sharadox Brand Generator (Rust): builds a brand repository's asset library (icon, background, name, descriptions, email address, QR codes, logotype, characters, print cards) from hand-drawn Inkscape inputs, every variant in its own folder as inkscape.svg, index.svg, PNGs, favicons and PDF/X-1a files. Its default configuration is Sharadox's; a brand overrides it with a JSON Merge Patch.
+
+This file describes the repository itself, for language models and agents.
+
+- Repository: https://github.com/Sharadox/sharadox-brand-generator (Sharadox organization; main branch `index`, work on `<feature>.development` → `development` → `index`)
+- Brands it builds: https://github.com/Sharadox/sharadox-brand, https://github.com/Sharadox/micael-pires-brand
+- Agents: AGENTS.md (purpose, layout, commands, rules, inputs, configuration, output format, geometry, print, how its specialist agent works); the workspace guide is https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md
+- Run: from a brand repository, `cargo run --release --manifest-path <generator>/Cargo.toml [-- --no-image]`
+- Configuration: input/default/index.json (keys such as colorStyles, cornerStyles, typefaces, weights, canvases, icon, background, phrases, logotype, print, characters)
+- Commands: pnpm install, pnpm verify (Prettier, cargo fmt --check, cargo clippy, cargo test)
+- License: Sharadox Verifiable Source License (Licença de Código Verificável Sharadox) 0.3.0; LICENSE.md links the binding Portuguese text (source/license/portuguese.md) and the English translation (source/license/english.md)

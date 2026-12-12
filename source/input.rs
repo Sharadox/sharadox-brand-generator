@@ -2,9 +2,9 @@
 //! and the guides of its `template` group, kept exactly as drawn.
 
 use crate::config;
-use crate::corner::CornerTheme;
+use crate::corner::CornerStyle;
 use crate::node::{Node, parse_style};
-use crate::theme::{ColorTheme, Palette};
+use crate::style::{ColorStyle, Palette};
 use std::path::Path;
 
 const INKSCAPE: &str = "http://www.inkscape.org/namespaces/inkscape";
@@ -16,10 +16,10 @@ pub struct Input {
 	pub height: f64,
 	/// The editor settings (`sodipodi:namedview`), with the page and desk
 	/// colors as `{background}` and the grid colors as `{foreground}`, so
-	/// every color theme gets them.
+	/// every color style gets them.
 	pub named_view: Node,
 	/// The `index` layer style without `display`, with the input color
-	/// theme's colors turned into palette tokens.
+	/// style's colors turned into palette tokens.
 	pub index_style: Vec<(String, String)>,
 	/// The children of the `index` layer.
 	pub index: Vec<Node>,
@@ -28,40 +28,40 @@ pub struct Input {
 }
 
 /// Reads the input of an asset drawn in `palette`:
-/// `<inputs>/<asset>/<sharp corner theme>/<color theme>/<palette>/add/template/inkscape.svg`,
-/// drawn in any color theme that has colors of its own (`black` or `white`).
-/// Its colors become palette tokens using that color theme; a color shared
+/// `<inputs>/<asset>/<sharp corner style>/<color style>/<palette>/add/template/inkscape.svg`,
+/// drawn in any color style that has colors of its own (`black` or `white`).
+/// Its colors become palette tokens using that color style; a color shared
 /// by several palettes (`brand` = `foreground`) becomes `palette`'s token.
-/// `None` when there is no input; two inputs (two color themes) stop the run.
+/// `None` when there is no input; two inputs (two color styles) stop the run.
 pub fn find(inputs: &Path, asset: &str, palette: Palette) -> Option<Input> {
-	let found: Vec<(ColorTheme, std::path::PathBuf)> = ColorTheme::drawable()
+	let found: Vec<(ColorStyle, std::path::PathBuf)> = ColorStyle::drawable()
 		.into_iter()
-		.map(|theme| {
+		.map(|style| {
 			let path = inputs
 				.join(asset)
-				.join(CornerTheme::sharp().folder())
-				.join(theme.folder())
+				.join(CornerStyle::sharp().folder())
+				.join(style.folder())
 				.join(palette.folder())
 				.join("add/template/inkscape.svg");
-			(theme, path)
+			(style, path)
 		})
 		.filter(|(_, path)| path.exists())
 		.collect();
 	match found.as_slice() {
 		[] => None,
-		[(theme, path)] => {
+		[(style, path)] => {
 			let text = std::fs::read_to_string(path).unwrap_or_else(|error| {
 				panic!("cannot read {}: {error}", path.display())
 			});
-			Some(parse(&text, path, Some(*theme), palette))
+			Some(parse(&text, path, Some(*style), palette))
 		}
 		_ => panic!(
-			"the `{asset}` input exists in more than one color theme; keep one"
+			"the `{asset}` input exists in more than one color style; keep one"
 		),
 	}
 }
 
-/// Reads a built-in default input. Its colors are not tied to a color theme:
+/// Reads a built-in default input. Its colors are not tied to a color style:
 /// every color of the `index` layer style becomes `palette`'s token.
 pub fn default(text: &str, palette: Palette) -> Input {
 	parse(text, Path::new("the built-in default"), None, palette)
@@ -70,7 +70,7 @@ pub fn default(text: &str, palette: Palette) -> Input {
 fn parse(
 	text: &str,
 	path: &Path,
-	theme: Option<ColorTheme>,
+	style: Option<ColorStyle>,
 	palette: Palette,
 ) -> Input {
 	let document = roxmltree::Document::parse(text).unwrap_or_else(|error| {
@@ -108,10 +108,10 @@ fn parse(
 		.into_iter()
 		.filter(|(property, _)| property != "display")
 		.map(|(property, value)| {
-			let token = match theme {
-				Some(theme) => std::iter::once(palette)
+			let token = match style {
+				Some(style) => std::iter::once(palette)
 					.chain(Palette::all())
-					.find(|palette| theme.hex(*palette) == value)
+					.find(|palette| style.hex(*palette) == value)
 					.map(|palette| palette.token()),
 				None => value.starts_with('#').then(|| palette.token()),
 			};

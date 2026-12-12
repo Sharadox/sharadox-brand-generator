@@ -1,5 +1,5 @@
 //! The brand configuration: everything that is a brand choice rather than a
-//! rule of the system (colors, color themes, corner themes, typefaces,
+//! rule of the system (colors, color styles, corner styles, typefaces,
 //! weights, canvases, which variants each asset gets and what it exports).
 //!
 //! `input/default/index.json` (in this repository) is the built-in default:
@@ -7,9 +7,9 @@
 //! inputs (`source/generator/input/index.json` of the brand repository), merged over the default as a
 //! JSON Merge Patch (RFC 7386): objects merge key by key, `null` removes a
 //! key, anything else (lists, numbers, text) replaces the default's value.
-//! So a brand writes only what differs, for example just `colorThemes`.
+//! So a brand writes only what differs, for example just `colorStyles`.
 //!
-//! Every name used in an asset (a color theme, palette, corner theme,
+//! Every name used in an asset (a color style, palette, corner style,
 //! typeface, weight, casing or canvas) must be defined; the run stops on an
 //! unknown name.
 
@@ -82,8 +82,8 @@ pub struct Configuration {
 	/// The color of every template guide.
 	pub guide: String,
 	pub editor: Editor,
-	pub color_themes: Vec<ColorThemeSettings>,
-	pub corner_themes: Vec<CornerThemeSettings>,
+	pub color_styles: Vec<ColorStyleSettings>,
+	pub corner_styles: Vec<CornerStyleSettings>,
 	pub typefaces: Vec<TypefaceSettings>,
 	pub weights: Vec<WeightSettings>,
 	/// The padding of the `padded` canvas, around the asset.
@@ -131,11 +131,11 @@ pub struct Editor {
 	pub grid: String,
 }
 
-/// A color theme: its own colors, or (like `inherit`) a pair of other color
-/// themes, one for light mode (the default) and one for dark mode.
+/// A color style: its own colors, or (like `inherit`) a pair of other color
+/// styles, one for light mode (the default) and one for dark mode.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ColorThemeSettings {
+pub struct ColorStyleSettings {
 	pub name: String,
 	#[serde(default)]
 	pub colors: BTreeMap<String, String>,
@@ -148,7 +148,7 @@ pub struct ColorThemeSettings {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct CornerThemeSettings {
+pub struct CornerStyleSettings {
 	pub name: String,
 	/// The corner radius of an asset drawn at its input size (0 = sharp).
 	pub radius: f64,
@@ -212,7 +212,7 @@ pub struct Png {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exports {
-	/// `index.png` (black and white color themes; `inherit` has no PNGs).
+	/// `index.png` (black and white color styles; `inherit` has no PNGs).
 	pub png: bool,
 	/// Extra square PNGs (`<size>x<size>.png`), for square canvases only.
 	#[serde(default)]
@@ -226,42 +226,42 @@ pub struct Exports {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Backgrounds {
-	/// The background corner themes: a list, or, for assets with corner
-	/// themes (the icon), a list per asset corner theme.
-	pub corner_themes: CornerSelection,
-	/// Each canvas (`padded` or a ratio), with the color themes made on it.
+	/// The background corner styles: a list, or, for assets with corner
+	/// styles (the icon), a list per asset corner style.
+	pub corner_styles: CornerSelection,
+	/// Each canvas (`padded` or a ratio), with the color styles made on it.
 	pub canvases: BTreeMap<String, CanvasSelection>,
 	/// Only these logotype directions (none: every direction).
 	pub directions: Option<Vec<String>>,
 }
 
-/// The color themes made on a canvas: a list, or a list with the logotype
+/// The color styles made on a canvas: a list, or a list with the logotype
 /// directions made on it (none: every direction the backgrounds allow).
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum CanvasSelection {
-	Themes(Vec<String>),
+	Styles(Vec<String>),
 	Detailed(DetailedCanvas),
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DetailedCanvas {
-	pub color_themes: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub directions: Option<Vec<String>>,
 }
 
 impl CanvasSelection {
-	pub fn themes(&self) -> &[String] {
+	pub fn styles(&self) -> &[String] {
 		match self {
-			CanvasSelection::Themes(list) => list,
-			CanvasSelection::Detailed(detailed) => &detailed.color_themes,
+			CanvasSelection::Styles(list) => list,
+			CanvasSelection::Detailed(detailed) => &detailed.color_styles,
 		}
 	}
 
 	pub fn directions(&self) -> Option<&[String]> {
 		match self {
-			CanvasSelection::Themes(_) => None,
+			CanvasSelection::Styles(_) => None,
 			CanvasSelection::Detailed(detailed) => {
 				detailed.directions.as_deref()
 			}
@@ -280,8 +280,8 @@ pub enum CornerSelection {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct IconSettings {
 	pub palette: String,
-	pub corner_themes: Vec<String>,
-	pub color_themes: Vec<String>,
+	pub corner_styles: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
 }
@@ -290,8 +290,8 @@ pub struct IconSettings {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackgroundSettings {
 	pub palette: String,
-	pub corner_themes: Vec<String>,
-	pub color_themes: Vec<String>,
+	pub corner_styles: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub canvases: Vec<String>,
 	pub exports: Exports,
 }
@@ -313,7 +313,7 @@ pub struct PhraseSettings {
 	pub typefaces: Vec<String>,
 	pub weights: Vec<String>,
 	pub casings: Vec<String>,
-	pub color_themes: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub palettes: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
@@ -343,9 +343,9 @@ pub struct LogotypeSettings {
 	pub add: Vec<AddedPhrase>,
 	/// `left-to-right`, `right-to-left`, `top-to-bottom`, `bottom-to-top`.
 	pub directions: Vec<String>,
-	/// The icon's corner themes.
-	pub corner_themes: Vec<String>,
-	pub color_themes: Vec<String>,
+	/// The icon's corner styles.
+	pub corner_styles: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
 }
@@ -379,11 +379,11 @@ pub struct LabeledSettings {
 	/// The QR code boxes, for labels with `qr`.
 	#[serde(default)]
 	pub qr: Option<QrSettings>,
-	/// The chip corner radius of each corner theme made.
+	/// The chip corner radius of each corner style made.
 	pub radii: BTreeMap<String, f64>,
-	pub color_themes: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub exports: Exports,
-	/// The background corner themes per chip corner theme, and canvases.
+	/// The background corner styles per chip corner style, and canvases.
 	pub backgrounds: Option<Backgrounds>,
 }
 
@@ -418,10 +418,10 @@ pub struct QrSettings {
 	pub padding: f64,
 	/// `L`, `M`, `Q` or `H`.
 	pub error_correction: String,
-	/// The box corner radius per corner theme (none: sharp). Sharadox: the
+	/// The box corner radius per corner style (none: sharp). Sharadox: the
 	/// icon's 0, 1 and 2 on 32, scaled to the box.
 	pub box_radii: BTreeMap<String, f64>,
-	/// The radius of the code's outer corners per corner theme, as a
+	/// The radius of the code's outer corners per corner style, as a
 	/// fraction of a module (none: sharp).
 	pub module_radii: BTreeMap<String, f64>,
 	/// The codes as assets of their own (none: only as labels); see
@@ -443,14 +443,14 @@ impl QrSettings {
 }
 
 /// The QR codes on their own: `<label>/<folder>/<code|box>/<corner
-/// theme>/<color theme>/<palette>`, in the labeled corner themes.
+/// style>/<color style>/<palette>`, in the labeled corner styles.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct QrAssets {
 	pub folder: String,
 	/// `code` (the code alone) and `box` (the code in its box).
 	pub kinds: Vec<String>,
-	pub color_themes: Vec<String>,
+	pub color_styles: Vec<String>,
 	pub exports: Exports,
 	pub backgrounds: Option<Backgrounds>,
 }
@@ -540,13 +540,13 @@ impl Configuration {
 		};
 		let palettes: Vec<&str> =
 			self.palettes.iter().map(String::as_str).collect();
-		let themes: Vec<&str> = self
-			.color_themes
+		let styles: Vec<&str> = self
+			.color_styles
 			.iter()
-			.map(|theme| theme.name.as_str())
+			.map(|style| style.name.as_str())
 			.collect();
 		let corners: Vec<&str> = self
-			.corner_themes
+			.corner_styles
 			.iter()
 			.map(|corner| corner.name.as_str())
 			.collect();
@@ -570,66 +570,66 @@ impl Configuration {
 			palettes.clone(),
 			&[self.editor.page.clone(), self.editor.grid.clone()],
 		);
-		for theme in &self.color_themes {
-			match (&theme.light, &theme.dark) {
+		for style in &self.color_styles {
+			match (&style.light, &style.dark) {
 				(Some(light), Some(dark)) => {
 					assert!(
-						theme.colors.is_empty(),
-						"the color theme `{}` has both colors and light/dark",
-						theme.name
+						style.colors.is_empty(),
+						"the color style `{}` has both colors and light/dark",
+						style.name
 					);
 					known(
-						"color theme",
-						themes.clone(),
+						"color style",
+						styles.clone(),
 						std::slice::from_ref(light),
 					);
 					known(
-						"color theme",
-						themes.clone(),
+						"color style",
+						styles.clone(),
 						std::slice::from_ref(dark),
 					);
 				}
 				(None, None) => {
 					for palette in &self.palettes {
 						assert!(
-							theme.colors.contains_key(palette),
-							"the color theme `{}` has no `{palette}` color",
-							theme.name
+							style.colors.contains_key(palette),
+							"the color style `{}` has no `{palette}` color",
+							style.name
 						);
 					}
 				}
 				_ => panic!(
-					"the color theme `{}` needs both light and dark",
-					theme.name
+					"the color style `{}` needs both light and dark",
+					style.name
 				),
 			}
 		}
 		assert!(
-			self.corner_themes.iter().any(|corner| corner.radius == 0.0),
-			"a corner theme with radius 0 is needed: inputs are drawn in it"
+			self.corner_styles.iter().any(|corner| corner.radius == 0.0),
+			"a corner style with radius 0 is needed: inputs are drawn in it"
 		);
 		let backgrounds = |backgrounds: &Option<Backgrounds>| {
 			let Some(backgrounds) = backgrounds else {
 				return;
 			};
-			match &backgrounds.corner_themes {
+			match &backgrounds.corner_styles {
 				CornerSelection::All(list) => {
-					known("corner theme", corners.clone(), list);
+					known("corner style", corners.clone(), list);
 				}
 				CornerSelection::PerCorner(map) => {
 					for (corner, list) in map {
 						known(
-							"corner theme",
+							"corner style",
 							corners.clone(),
 							std::slice::from_ref(corner),
 						);
-						known("corner theme", corners.clone(), list);
+						known("corner style", corners.clone(), list);
 					}
 				}
 			}
 			for (canvas, selection) in &backgrounds.canvases {
 				known("canvas", canvases.clone(), std::slice::from_ref(canvas));
-				known("color theme", themes.clone(), selection.themes());
+				known("color style", styles.clone(), selection.styles());
 				if let Some(directions) = selection.directions() {
 					known(
 						"logotype direction",
@@ -660,8 +660,8 @@ impl Configuration {
 				);
 			}
 		}
-		for theme in &self.color_themes {
-			let keys: Vec<String> = theme.cmyk.keys().cloned().collect();
+		for style in &self.color_styles {
+			let keys: Vec<String> = style.cmyk.keys().cloned().collect();
 			known("palette", palettes.clone(), &keys);
 		}
 		known(
@@ -669,8 +669,8 @@ impl Configuration {
 			palettes.clone(),
 			std::slice::from_ref(&self.icon.palette),
 		);
-		known("corner theme", corners.clone(), &self.icon.corner_themes);
-		known("color theme", themes.clone(), &self.icon.color_themes);
+		known("corner style", corners.clone(), &self.icon.corner_styles);
+		known("color style", styles.clone(), &self.icon.color_styles);
 		backgrounds(&self.icon.backgrounds);
 		backgrounds(&self.characters.backgrounds);
 		known(
@@ -679,11 +679,11 @@ impl Configuration {
 			std::slice::from_ref(&self.background.palette),
 		);
 		known(
-			"corner theme",
+			"corner style",
 			corners.clone(),
-			&self.background.corner_themes,
+			&self.background.corner_styles,
 		);
-		known("color theme", themes.clone(), &self.background.color_themes);
+		known("color style", styles.clone(), &self.background.color_styles);
 		known("canvas", canvases.clone(), &self.background.canvases);
 		for phrase in &self.phrases {
 			known(
@@ -694,7 +694,7 @@ impl Configuration {
 			known("typeface", typefaces.clone(), &phrase.typefaces);
 			known("weight", weights.clone(), &phrase.weights);
 			known("casing", casings.clone(), &phrase.casings);
-			known("color theme", themes.clone(), &phrase.color_themes);
+			known("color style", styles.clone(), &phrase.color_styles);
 			known("palette", palettes.clone(), &phrase.palettes);
 			backgrounds(&phrase.backgrounds);
 			if let Some(labeled) = &phrase.labeled {
@@ -715,8 +715,8 @@ impl Configuration {
 				);
 				let radii: Vec<String> =
 					labeled.radii.keys().cloned().collect();
-				known("corner theme", corners.clone(), &radii);
-				known("color theme", themes.clone(), &labeled.color_themes);
+				known("corner style", corners.clone(), &radii);
+				known("color style", styles.clone(), &labeled.color_styles);
 				for label in &labeled.labels {
 					known(
 						"label extent",
@@ -743,7 +743,7 @@ impl Configuration {
 					for radii in [&qr.box_radii, &qr.module_radii] {
 						let radii: Vec<String> =
 							radii.keys().cloned().collect();
-						known("corner theme", corners.clone(), &radii);
+						known("corner style", corners.clone(), &radii);
 					}
 					if let Some(assets) = &qr.assets {
 						known(
@@ -752,9 +752,9 @@ impl Configuration {
 							&assets.kinds,
 						);
 						known(
-							"color theme",
-							themes.clone(),
-							&assets.color_themes,
+							"color style",
+							styles.clone(),
+							&assets.color_styles,
 						);
 						backgrounds(&assets.backgrounds);
 					}
@@ -804,9 +804,70 @@ impl Configuration {
 				crate::logotype::DIRECTIONS.to_vec(),
 				&logotype.directions,
 			);
-			known("corner theme", corners.clone(), &logotype.corner_themes);
-			known("color theme", themes.clone(), &logotype.color_themes);
+			known("corner style", corners.clone(), &logotype.corner_styles);
+			known("color style", styles.clone(), &logotype.color_styles);
 			backgrounds(&logotype.backgrounds);
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	const DEFAULT: &str = include_str!("../input/default/index.json");
+
+	/// The default configuration merged with a brand's patch, deserialized.
+	fn configuration(patch: &str) -> Result<Configuration, serde_json::Error> {
+		let mut value: Value = serde_json::from_str(DEFAULT).unwrap();
+		merge(&mut value, serde_json::from_str(patch).unwrap());
+		serde_json::from_value(value)
+	}
+
+	#[test]
+	fn default_configuration_names_styles() {
+		let value: Value = serde_json::from_str(DEFAULT).unwrap();
+		assert!(value.get("colorStyles").is_some());
+		assert!(value.get("cornerStyles").is_some());
+		let configuration = configuration("{}").unwrap();
+		configuration.check();
+		let names: Vec<&str> = configuration
+			.color_styles
+			.iter()
+			.map(|style| style.name.as_str())
+			.collect();
+		assert_eq!(names, ["black", "white", "inherit"]);
+		assert_eq!(configuration.corner_styles.len(), 3);
+	}
+
+	#[test]
+	fn old_theme_keys_are_refused() {
+		assert!(configuration(r#"{ "colorThemes": [] }"#).is_err());
+		assert!(configuration(r#"{ "cornerThemes": [] }"#).is_err());
+		assert!(
+			configuration(r#"{ "icon": { "colorThemes": ["black"] } }"#)
+				.is_err()
+		);
+	}
+
+	#[test]
+	fn a_canvas_lists_its_color_styles_and_directions() {
+		let configuration = configuration(
+			r#"{ "logotype": { "add": [], "backgrounds": { "canvases": {
+				"business-card": {
+					"colorStyles": ["black", "white"],
+					"directions": ["left-to-right"]
+				}
+			} } } }"#,
+		)
+		.unwrap();
+		configuration.check();
+		let logotype = configuration.logotype.unwrap();
+		let canvas = &logotype.backgrounds.unwrap().canvases["business-card"];
+		assert_eq!(canvas.styles(), ["black", "white"]);
+		assert_eq!(
+			canvas.directions(),
+			Some(&["left-to-right".to_string()][..])
+		);
 	}
 }

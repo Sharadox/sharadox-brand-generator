@@ -4,7 +4,7 @@
 //!
 //! - The page is the canvas in millimeters, bleed included (`MediaBox` =
 //!   `BleedBox`); `TrimBox` is the cut line, the bleed inside the edge.
-//! - Every color is the color theme's configured CMYK value of its palette
+//! - Every color is the color style's configured CMYK value of its palette
 //!   (`DeviceCMYK`); a color that is not a palette color, or a translucent
 //!   one, stops the run (print has no transparency: the composition already
 //!   made translucent colors opaque).
@@ -15,7 +15,7 @@
 //!   made from the content.
 
 use crate::config::{self, CanvasSettings};
-use crate::theme::{ColorTheme, Palette};
+use crate::style::{ColorStyle, Palette};
 use pdf_writer::types::{
 	LineCapStyle, LineJoinStyle, OutputIntentSubtype, TrappingStatus,
 };
@@ -24,8 +24,8 @@ use usvg::tiny_skia_path::PathSegment;
 
 const POINTS_PER_MILLIMETER: f32 = 72.0 / 25.4;
 
-/// The PDF of an `index.svg` drawn on a print canvas in a color theme.
-pub fn pdf(svg: &str, canvas: &CanvasSettings, theme: ColorTheme) -> Vec<u8> {
+/// The PDF of an `index.svg` drawn on a print canvas in a color style.
+pub fn pdf(svg: &str, canvas: &CanvasSettings, style: ColorStyle) -> Vec<u8> {
 	let print = canvas.print.as_ref().expect("not a print canvas");
 	let settings = config::get()
 		.print
@@ -37,7 +37,7 @@ pub fn pdf(svg: &str, canvas: &CanvasSettings, theme: ColorTheme) -> Vec<u8> {
 		&usvg::Resolvers::default(),
 	)
 	.unwrap_or_else(|error| panic!("cannot read a print SVG: {error}"));
-	let colors = Colors::of(theme);
+	let colors = Colors::of(style);
 
 	let mut content = Content::new();
 	// SVG user units are millimeters, y down; PDF points, y up.
@@ -104,29 +104,29 @@ pub fn pdf(svg: &str, canvas: &CanvasSettings, theme: ColorTheme) -> Vec<u8> {
 	pdf.finish()
 }
 
-/// Each palette's RGB color and CMYK print color in a color theme.
+/// Each palette's RGB color and CMYK print color in a color style.
 struct Colors {
 	pairs: Vec<([u8; 3], [f32; 4], Palette)>,
 }
 
 impl Colors {
-	fn of(theme: ColorTheme) -> Colors {
+	fn of(style: ColorStyle) -> Colors {
 		let settings = config::get()
-			.color_themes
+			.color_styles
 			.iter()
-			.find(|settings| settings.name == theme.folder())
-			.expect("unknown color theme");
+			.find(|settings| settings.name == style.folder())
+			.expect("unknown color style");
 		let mut pairs = Vec::new();
 		for palette in Palette::all() {
 			let cmyk =
 				settings.cmyk.get(palette.folder()).unwrap_or_else(|| {
 					panic!(
-						"the color theme `{}` has no `{}` CMYK color",
-						theme.folder(),
+						"the color style `{}` has no `{}` CMYK color",
+						style.folder(),
 						palette.folder()
 					)
 				});
-			let hex = theme.hex(palette);
+			let hex = style.hex(palette);
 			let rgb = [1, 3, 5].map(|at| {
 				u8::from_str_radix(&hex[at..at + 2], 16).expect("a hex color")
 			});

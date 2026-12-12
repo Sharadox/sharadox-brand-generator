@@ -1,18 +1,22 @@
 # Sharadox Brand Generator
 
-Generates a brand's asset library (icon, background, name, descriptions and their characters) from hand-drawn Inkscape sources: every variant in its own folder, as an Inkscape SVG (`inkscape.svg`), a production SVG (`index.svg`), PNGs and favicons. Its default configuration is Sharadox's ([Sharadox Brand](https://github.com/Sharadox/sharadox-brand)); any brand can configure its own colors, color themes, corner themes, typefaces, weights, canvases, variants and exports.
+Generates a brand's asset library (icon, background, name, descriptions, email address, QR codes, logotype, characters and print cards) from hand-drawn Inkscape sources: every variant in its own folder, as an Inkscape SVG (`inkscape.svg`), a production SVG (`index.svg`), PNGs, favicons and PDF/X-1a print files. Its default configuration is Sharadox's ([Sharadox Brand](https://github.com/Sharadox/sharadox-brand)); any brand can configure its own colors, color styles, corner styles, typefaces, weights, canvases, variants and exports ([Micael Pires Brand](https://github.com/Sharadox/micael-pires-brand) is another).
 
 ## Use
 
-A brand repository holds its inputs in `source/generator/input/` and receives the assets in `source/`. From the brand repository:
+A brand repository holds its inputs in `source/generator/input/` and receives the assets in `source/`. From the brand repository, after `pnpm install` (the generator formats its SVGs with the brand's own Prettier):
 
 ```sh
 cargo run --release --manifest-path <path to sharadox-brand-generator>/Cargo.toml              # everything
 cargo run --release --manifest-path <path to sharadox-brand-generator>/Cargo.toml -- --no-image # SVGs only
 ```
 
-Needs Rust, Inkscape 1.4, ImageMagick, Node.js with Prettier, and the fonts of the configured typefaces (Geist and Geist Mono by default). See [`CLAUDE.md`](CLAUDE.md) for the inputs, the configuration (`input/default/index.json`, overridden by the brand's `source/generator/input/index.json`) and the output format.
+Needs Rust, Inkscape 1.4, ImageMagick, Node.js with pnpm, and the fonts of the configured typefaces (Geist and Geist Mono by default). `PRETTIER=<path to prettier.cjs>` uses another Prettier. See [`AGENTS.md`](AGENTS.md) for the inputs, the configuration (`input/default/index.json`, overridden by the brand's `source/generator/input/index.json`) and the output format.
+
+## Develop
+
+`pnpm install`, then `pnpm verify` runs the checks: Prettier and `cargo fmt --check`, `cargo clippy` with no warnings, and `cargo test`. Branches follow `<feature>.development` → `development` → `index`.
 
 ## License
 
-Copyright © 2026 Micael Pires (Sharadox). Licensed under the [Sharadox Open Source License](https://github.com/Sharadox/sharadox-open-source-license), version 0.1.0: see [`LICENCA.md`](LICENCA.md) (binding, Portuguese), [`LICENSE.md`](LICENSE.md) (informative English translation) and [`NOTICE.md`](NOTICE.md).
+Licença de Código Verificável Sharadox (Sharadox Verifiable Source License), versão 0.3.0. See [LICENSE.md](LICENSE.md): the [Portuguese text](source/license/portuguese.md) is the binding one, the [English translation](source/license/english.md) is for convenience. It is not an open source license: the code can be read and verified, but not freely used.

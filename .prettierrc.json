@@ -1,7 +1,0 @@
-{
-	"useTabs": true,
-	"printWidth": 80,
-	"singleQuote": false,
-	"semi": true,
-	"overrides": [{ "files": "*.svg", "options": { "parser": "html" } }]
-}

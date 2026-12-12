@@ -1,12 +1,11 @@
-# "Branch flow" and "Verify" are the checks the Sharadox ruleset requires before merging into index.
+# Branch flow and checks come from Sharadox/git-hub-action-library (see its README).
 name: Continuous integration
 on:
   push:
+    branches: ["**"]
   pull_request:
     branches: [index, development]
 concurrency: { group: "${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
-permissions:
-  contents: read
 jobs:
   branch-flow:
     name: Branch flow
@@ -18,12 +17,11 @@ jobs:
     name: Verify
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check the Rust formatting
-        run: cargo fmt --check
-      - name: Check the Rust code
-        run: cargo clippy --release -- -D warnings
-      - name: Check the Markdown and JSON formatting
-        run: npx --yes prettier@3.7.4 --check CLAUDE.md README.md input/default/index.json
+      - uses: Sharadox/git-hub-action-library/verify@v0.2.2
+        with:
+          tasks: format:check lint test:unit
+          turborepo-token: ${{ secrets.TURBOREPO_TOKEN }}
+          turborepo-team: ${{ vars.TURBOREPO_TEAM }}
+          turborepo-remote-cache-signature-key: ${{ secrets.TURBOREPO_REMOTE_CACHE_SIGNATURE_KEY }}

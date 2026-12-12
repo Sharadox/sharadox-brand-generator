@@ -29,13 +29,13 @@ mod node;
 mod print;
 mod production;
 mod skeleton;
+mod style;
 mod text;
-mod theme;
 
 use export::{Image, Job};
 use skeleton::Document;
 use std::path::PathBuf;
-use theme::Palette;
+use style::Palette;
 
 /// Folders (relative to `source/`) the generator owns completely: they are
 /// deleted and rebuilt on every run. `text.rs` adds the phrases and the
@@ -173,22 +173,22 @@ fn main() {
 			.iter()
 			.fold(source.clone(), |path, part| path.join(part));
 		std::fs::create_dir_all(&folder).expect("cannot create a folder");
-		if !document.theme.follows_system() {
-			let tree = theme::resolve(&document.tree, document.theme);
+		if !document.style.follows_system() {
+			let tree = style::resolve(&document.tree, document.style);
 			std::fs::write(folder.join("inkscape.svg"), node::serialize(&tree))
 				.expect("cannot write inkscape.svg");
 			if document.exports.png {
 				jobs.push(job(folder.clone(), document));
 			}
 		}
-		let index = production::index(&document.tree, document.theme);
+		let index = production::index(&document.tree, document.style);
 		let index = node::serialize(&index);
 		if let Some(canvas) = print_canvas(&document.folder)
-			&& !document.theme.follows_system()
+			&& !document.style.follows_system()
 		{
 			std::fs::write(
 				folder.join("index.pdf"),
-				print::pdf(&index, canvas, document.theme),
+				print::pdf(&index, canvas, document.style),
 			)
 			.expect("cannot write index.pdf");
 		}
