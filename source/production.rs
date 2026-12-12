@@ -12,16 +12,16 @@
 //!   an empty `index`/`template` group is dropped; when only one is left, its
 //!   attributes move up to `<svg>`; any other `<g>` with a single child is
 //!   removed and its attributes move down to that child;
-//! - a light/dark color theme (`inherit`): the theme colors (the only thing
+//! - a light/dark color style (`inherit`): the style colors (the only thing
 //!   that needs CSS) go into a `<style>` on `:root`, or on a structural
-//!   selector when one element needs its own color. The light theme
+//!   selector when one element needs its own color. The light style
 //!   (`white`) is the default, the dark one (`black`) is inside
 //!   `@media (prefers-color-scheme: dark)`. No classes.
 
 use crate::node::{Node, number, parse_style};
-use crate::theme::{ColorTheme, Palette, rgb};
+use crate::style::{ColorStyle, Palette, rgb};
 
-pub fn index(tree: &Node, theme: ColorTheme) -> Node {
+pub fn index(tree: &Node, style: ColorStyle) -> Node {
 	let mut root = convert(tree, 0)
 		.into_iter()
 		.next()
@@ -29,10 +29,10 @@ pub fn index(tree: &Node, theme: ColorTheme) -> Node {
 	lift_single_group(&mut root);
 	root.children = root.children.into_iter().map(unwrap_single).collect();
 	let mut rules: Vec<(String, String, Palette)> = Vec::new();
-	colors(&mut root, ":root", theme, &mut rules);
+	colors(&mut root, ":root", style, &mut rules);
 	if !rules.is_empty() {
 		root.children
-			.insert(0, Node::new("style").text(css(&rules, theme)));
+			.insert(0, Node::new("style").text(css(&rules, style)));
 	}
 	root
 }
@@ -122,17 +122,17 @@ fn merge(group: &[(String, String)], child: Node) -> Node {
 fn colors(
 	node: &mut Node,
 	selector: &str,
-	theme: ColorTheme,
+	style: ColorStyle,
 	rules: &mut Vec<(String, String, Palette)>,
 ) {
 	let mut kept = Vec::new();
 	for (key, value) in node.attributes.drain(..) {
 		match Palette::from_token(&value) {
-			Some(palette) if theme.follows_system() => {
+			Some(palette) if style.follows_system() => {
 				rules.push((selector.to_string(), key, palette));
 			}
 			Some(palette) => {
-				kept.push((key, rgb(theme.hex(palette)).unwrap()));
+				kept.push((key, rgb(style.hex(palette)).unwrap()));
 			}
 			None => kept.push((key, value)),
 		}
@@ -157,15 +157,15 @@ fn colors(
 				part.push_str(&format!(":nth-of-type({})", order + 1));
 			}
 		}
-		colors(child, &format!("{selector} > {part}"), theme, rules);
+		colors(child, &format!("{selector} > {part}"), style, rules);
 	}
 }
 
 /// The default (`white`) rules, then the dark-mode (`black`) rules, with a
 /// blank line between every rule and before the media query.
 /// Prettier formats it afterwards.
-fn css(rules: &[(String, String, Palette)], theme: ColorTheme) -> String {
-	let block = |theme: ColorTheme, indent: &str| {
+fn css(rules: &[(String, String, Palette)], style: ColorStyle) -> String {
+	let block = |style: ColorStyle, indent: &str| {
 		let mut selectors: Vec<&str> = Vec::new();
 		for (selector, ..) in rules {
 			if !selectors.contains(&selector.as_str()) {
@@ -181,7 +181,7 @@ fn css(rules: &[(String, String, Palette)], theme: ColorTheme) -> String {
 					.map(|(_, property, palette)| {
 						format!(
 							"{property}: {};",
-							rgb(theme.hex(*palette)).unwrap()
+							rgb(style.hex(*palette)).unwrap()
 						)
 					})
 					.collect();
@@ -192,8 +192,8 @@ fn css(rules: &[(String, String, Palette)], theme: ColorTheme) -> String {
 	};
 	format!(
 		"\n{}\n\n@media (prefers-color-scheme: dark) {{\n{}\n}}\n",
-		block(theme.light(), ""),
-		block(theme.dark(), "\t")
+		block(style.light(), ""),
+		block(style.dark(), "\t")
 	)
 }
 

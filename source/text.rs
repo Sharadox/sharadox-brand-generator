@@ -4,7 +4,7 @@
 //! - phrases, as configured (`phrases` in `config.rs`), read from
 //!   `input/<phrase>/index.txt` or `input/<phrase>/<item data>/index.txt`
 //!   (one per language): `<phrase>/[<item data>/]<text direction>/<typeface>/
-//!   <weight>/<casing>/<color theme>/<palette>`, plus their configured compositions
+//!   <weight>/<casing>/<color style>/<palette>`, plus their configured compositions
 //!   (`add/background/…`). The input `index.txt` is copied to the output.
 //!   Sharadox: the name (`sans-serif`, `emphasis` weight and casing, `brand`,
 //!   on every background) and the descriptions (`sans-serif`, `text` weight,
@@ -12,7 +12,7 @@
 //! - characters, made as needed: every character a phrase writes, in the
 //!   variants that phrase uses (its text directions included), at
 //!   `<character>/<text direction>/<typeface>/<weight>/
-//!   [<lowercase | uppercase>]/<color theme>/<palette>`, with no background
+//!   [<lowercase | uppercase>]/<color style>/<palette>`, with no background
 //!   compositions. A letter folder is the lowercase letter (`a`), and the
 //!   casing folder picks `a` or `A`; named characters (`full-stop`, `at-sign`) have no
 //!   casing. Spaces have no ink and no asset. Characters no longer needed
@@ -44,7 +44,7 @@ use crate::font::{
 use crate::input::Input;
 use crate::node::{Node, number};
 use crate::skeleton::{Document, Layers, documents};
-use crate::theme::{ColorTheme, Palette};
+use crate::style::{ColorStyle, Palette};
 use std::path::Path;
 
 pub struct Output {
@@ -370,7 +370,7 @@ pub fn written_placed(
 	]
 }
 
-/// One text asset at one font: adds its color themes and palettes, and its
+/// One text asset at one font: adds its color styles and palettes, and its
 /// compositions.
 struct Asset<'a> {
 	named_view: &'a Node,
@@ -389,14 +389,14 @@ impl Asset<'_> {
 	fn add(
 		&self,
 		folder: &[String],
-		variants: &[(ColorTheme, Palette)],
+		variants: &[(ColorStyle, Palette)],
 		backgrounds: &Option<Backgrounds>,
 		exports: &'static Exports,
 		result: &mut Vec<Document>,
 	) {
-		for &(theme, palette) in variants {
+		for &(style, palette) in variants {
 			let mut path = folder.to_vec();
-			path.extend([theme.folder(), palette.folder()].map(String::from));
+			path.extend([style.folder(), palette.folder()].map(String::from));
 			let alone = Layers {
 				named_view: self.named_view.clone(),
 				width: self.width,
@@ -407,8 +407,8 @@ impl Asset<'_> {
 				guide_stroke_width: "0.05".to_string(),
 				template: self.template.clone(),
 			};
-			result.extend(documents(&path, theme, &alone, exports));
-			for (corner, canvas) in compositions(backgrounds, None, theme, None)
+			result.extend(documents(&path, style, &alone, exports));
+			for (corner, canvas) in compositions(backgrounds, None, style, None)
 			{
 				let on_background = compose(
 					&alone,
@@ -418,8 +418,8 @@ impl Asset<'_> {
 					corner,
 				);
 				result.extend(documents(
-					&composition_folder(&path, canvas, corner, theme),
-					theme,
+					&composition_folder(&path, canvas, corner, style),
+					style,
 					&on_background,
 					exports,
 				));
@@ -523,7 +523,7 @@ pub fn generate(
 	}
 
 	// Characters are made as needed: every character a phrase writes, in
-	// the color themes and palettes that phrase uses (`needed`, per font).
+	// the color styles and palettes that phrase uses (`needed`, per font).
 	let mut character_folders: Vec<String> = Vec::new();
 	let character_exports = &config::get().characters.exports;
 
@@ -551,7 +551,7 @@ pub fn generate(
 				label,
 			};
 
-			let mut needed: Vec<(char, &'static str, ColorTheme, Palette)> =
+			let mut needed: Vec<(char, &'static str, ColorStyle, Palette)> =
 				Vec::new();
 			for phrase in phrases.iter().filter(|phrase| {
 				Typeface::list(&phrase.settings.typefaces).contains(&typeface)
@@ -559,38 +559,38 @@ pub fn generate(
 			}) {
 				let settings = phrase.settings;
 				let label = settings.name.as_str();
-				let variants: Vec<(ColorTheme, Palette)> =
-					ColorTheme::list(&settings.color_themes)
+				let variants: Vec<(ColorStyle, Palette)> =
+					ColorStyle::list(&settings.color_styles)
 						.into_iter()
-						.flat_map(|theme| {
+						.flat_map(|style| {
 							Palette::list(&settings.palettes)
 								.into_iter()
-								.map(move |palette| (theme, palette))
+								.map(move |palette| (style, palette))
 						})
 						.collect();
 				for casing in Casing::list(&settings.casings) {
 					let text = casing.apply(&phrase.value);
 					let layout = font.layout(&text);
-					// The logotype writes the phrase in its own color themes
+					// The logotype writes the phrase in its own color styles
 					// and palette.
 					let mut written = variants.clone();
 					if let Some(logotype) = logotype
 						.filter(|logotype| logotype.phrase == settings.name)
 					{
 						let palette = Palette::named(&logotype.palette);
-						for theme in ColorTheme::list(&logotype.color_themes) {
-							if !written.contains(&(theme, palette)) {
-								written.push((theme, palette));
+						for style in ColorStyle::list(&logotype.color_styles) {
+							if !written.contains(&(style, palette)) {
+								written.push((style, palette));
 							}
 						}
 					}
 					for glyph in &layout.glyphs {
 						for direction in &settings.directions {
-							for &(theme, palette) in &written {
+							for &(style, palette) in &written {
 								let key = (
 									glyph.character,
 									direction.as_str(),
-									theme,
+									style,
 									palette,
 								);
 								if !needed.contains(&key) {
@@ -673,12 +673,12 @@ pub fn generate(
 				}
 			}
 			for (character, direction) in characters {
-				let variants: Vec<(ColorTheme, Palette)> = needed
+				let variants: Vec<(ColorStyle, Palette)> = needed
 					.iter()
 					.filter(|(other, other_direction, ..)| {
 						*other == character && *other_direction == direction
 					})
-					.map(|&(_, _, theme, palette)| (theme, palette))
+					.map(|&(_, _, style, palette)| (style, palette))
 					.collect();
 				let (name_folder, casing) = character_folder(character);
 				if !character_folders.contains(&name_folder) {

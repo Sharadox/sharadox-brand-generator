@@ -15,22 +15,22 @@
 use crate::background;
 use crate::canvas::{Canvas, Transform};
 use crate::config::{Backgrounds, CornerSelection};
-use crate::corner::CornerTheme;
+use crate::corner::CornerStyle;
 use crate::input::Input;
 use crate::node::{Node, number, parse_style, style};
 use crate::skeleton::Layers;
-use crate::theme::{ColorTheme, Palette};
+use crate::style::{ColorStyle, Palette};
 
-/// The backgrounds (corner theme, canvas) an asset in color theme `theme`
-/// is added to, as configured. `own` is the asset's corner theme, for a
-/// selection per corner theme (the icon); `direction` is the logotype's, for
+/// The backgrounds (corner style, canvas) an asset in color style `style`
+/// is added to, as configured. `own` is the asset's corner style, for a
+/// selection per corner style (the icon); `direction` is the logotype's, for
 /// a selection of directions.
 pub fn compositions(
 	backgrounds: &Option<Backgrounds>,
-	own: Option<CornerTheme>,
-	theme: ColorTheme,
+	own: Option<CornerStyle>,
+	style: ColorStyle,
 	direction: Option<&str>,
-) -> Vec<(CornerTheme, Canvas)> {
+) -> Vec<(CornerStyle, Canvas)> {
 	let Some(backgrounds) = backgrounds else {
 		return Vec::new();
 	};
@@ -40,12 +40,12 @@ pub fn compositions(
 	{
 		return Vec::new();
 	}
-	let corners: Vec<CornerTheme> = match &backgrounds.corner_themes {
-		CornerSelection::All(list) => CornerTheme::list(list),
+	let corners: Vec<CornerStyle> = match &backgrounds.corner_styles {
+		CornerSelection::All(list) => CornerStyle::list(list),
 		CornerSelection::PerCorner(map) => {
-			let own = own.expect("a per-corner selection needs a corner theme");
+			let own = own.expect("a per-corner selection needs a corner style");
 			map.get(own.folder())
-				.map(|list| CornerTheme::list(list))
+				.map(|list| CornerStyle::list(list))
 				.unwrap_or_default()
 		}
 	};
@@ -56,7 +56,7 @@ pub fn compositions(
 				.canvases
 				.get(canvas.name())
 				.is_some_and(|selection| {
-					selection.themes().iter().any(|name| name == theme.folder())
+					selection.styles().iter().any(|name| name == style.folder())
 						&& match (selection.directions(), direction) {
 							(Some(directions), Some(direction)) => {
 								directions.iter().any(|name| name == direction)
@@ -77,7 +77,7 @@ pub fn compose(
 	label: &str,
 	background: &Input,
 	canvas: Canvas,
-	corner: CornerTheme,
+	corner: CornerStyle,
 ) -> Layers {
 	// The canvas is sized and the asset placed by its spaced part: the
 	// asset without its empty top and bottom (a text line's outer parts).

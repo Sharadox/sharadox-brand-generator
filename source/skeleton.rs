@@ -4,7 +4,7 @@
 
 use crate::config::{self, Exports};
 use crate::node::{Node, number, style};
-use crate::theme::{ColorTheme, Palette, guide};
+use crate::style::{ColorStyle, Palette, guide};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Variant {
@@ -47,11 +47,11 @@ pub struct Layers {
 	pub template: Vec<Node>,
 }
 
-/// One file set to write: a folder (relative to `source/`), its color theme,
+/// One file set to write: a folder (relative to `source/`), its color style,
 /// and the tree with palette tokens.
 pub struct Document {
 	pub folder: Vec<String>,
-	pub theme: ColorTheme,
+	pub style: ColorStyle,
 	pub tree: Node,
 	pub width: f64,
 	pub height: f64,
@@ -62,7 +62,7 @@ pub struct Document {
 /// The 3 variant documents of one asset folder.
 pub fn documents(
 	folder: &[String],
-	theme: ColorTheme,
+	style: ColorStyle,
 	layers: &Layers,
 	exports: &'static Exports,
 ) -> Vec<Document> {
@@ -73,7 +73,7 @@ pub fn documents(
 			path.extend(variant.folder().iter().map(|part| part.to_string()));
 			Document {
 				folder: path,
-				theme,
+				style,
 				tree: document(layers, variant),
 				width: layers.width,
 				height: layers.height,

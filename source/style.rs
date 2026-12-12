@@ -1,75 +1,75 @@
-//! Color themes and their palettes, as configured (`config.rs`).
+//! Color styles and their palettes, as configured (`config.rs`).
 //!
 //! Trees are built with palette tokens such as `{foreground}`. Writing a
-//! file resolves them to the color theme's hex value (`inkscape.svg`), to
-//! `rgb(…)` (`index.svg`), or, for a light/dark color theme (`inherit`), to
+//! file resolves them to the color style's hex value (`inkscape.svg`), to
+//! `rgb(…)` (`index.svg`), or, for a light/dark color style (`inherit`), to
 //! CSS that follows the system preference.
 
 use crate::config;
 use crate::node::Node;
 
-/// A configured color theme (its position in `colorThemes`).
+/// A configured color style (its position in `colorStyles`).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ColorTheme(usize);
+pub struct ColorStyle(usize);
 
-impl ColorTheme {
-	pub fn named(name: &str) -> ColorTheme {
-		ColorTheme(
+impl ColorStyle {
+	pub fn named(name: &str) -> ColorStyle {
+		ColorStyle(
 			config::get()
-				.color_themes
+				.color_styles
 				.iter()
-				.position(|theme| theme.name == name)
-				.unwrap_or_else(|| panic!("unknown color theme `{name}`")),
+				.position(|style| style.name == name)
+				.unwrap_or_else(|| panic!("unknown color style `{name}`")),
 		)
 	}
 
-	pub fn list(names: &[String]) -> Vec<ColorTheme> {
-		names.iter().map(|name| ColorTheme::named(name)).collect()
+	pub fn list(names: &[String]) -> Vec<ColorStyle> {
+		names.iter().map(|name| ColorStyle::named(name)).collect()
 	}
 
-	/// The color themes with colors of their own (not light/dark pairs):
+	/// The color styles with colors of their own (not light/dark pairs):
 	/// the ones an input can be drawn in.
-	pub fn drawable() -> Vec<ColorTheme> {
-		(0..config::get().color_themes.len())
-			.map(ColorTheme)
-			.filter(|theme| !theme.follows_system())
+	pub fn drawable() -> Vec<ColorStyle> {
+		(0..config::get().color_styles.len())
+			.map(ColorStyle)
+			.filter(|style| !style.follows_system())
 			.collect()
 	}
 
 	pub fn folder(self) -> &'static str {
-		&config::get().color_themes[self.0].name
+		&config::get().color_styles[self.0].name
 	}
 
-	/// A light/dark color theme (`inherit`): it has no colors of its own, so
+	/// A light/dark color style (`inherit`): it has no colors of its own, so
 	/// it gets no `inkscape.svg` and no PNGs.
 	pub fn follows_system(self) -> bool {
-		config::get().color_themes[self.0].light.is_some()
+		config::get().color_styles[self.0].light.is_some()
 	}
 
-	/// The color theme shown in light mode (the default), or itself.
-	pub fn light(self) -> ColorTheme {
-		match &config::get().color_themes[self.0].light {
-			Some(name) => ColorTheme::named(name),
+	/// The color style shown in light mode (the default), or itself.
+	pub fn light(self) -> ColorStyle {
+		match &config::get().color_styles[self.0].light {
+			Some(name) => ColorStyle::named(name),
 			None => self,
 		}
 	}
 
-	/// The color theme shown in dark mode, or itself.
-	pub fn dark(self) -> ColorTheme {
-		match &config::get().color_themes[self.0].dark {
-			Some(name) => ColorTheme::named(name),
+	/// The color style shown in dark mode, or itself.
+	pub fn dark(self) -> ColorStyle {
+		match &config::get().color_styles[self.0].dark {
+			Some(name) => ColorStyle::named(name),
 			None => self,
 		}
 	}
 
-	/// The hex value of a palette in this color theme (a light/dark color
-	/// theme gives its dark theme's).
+	/// The hex value of a palette in this color style (a light/dark color
+	/// style gives its dark style's).
 	pub fn hex(self, palette: Palette) -> &'static str {
-		let theme = &config::get().color_themes[self.dark().0];
-		theme.colors.get(palette.folder()).unwrap_or_else(|| {
+		let style = &config::get().color_styles[self.dark().0];
+		style.colors.get(palette.folder()).unwrap_or_else(|| {
 			panic!(
-				"the color theme `{}` has no `{}`",
-				theme.name,
+				"the color style `{}` has no `{}`",
+				style.name,
 				palette.folder()
 			)
 		})
@@ -120,13 +120,13 @@ pub fn guide() -> &'static str {
 	&config::get().guide
 }
 
-/// Replaces every palette token in the tree with this color theme's hex value.
-pub fn resolve(tree: &Node, theme: ColorTheme) -> Node {
+/// Replaces every palette token in the tree with this color style's hex value.
+pub fn resolve(tree: &Node, style: ColorStyle) -> Node {
 	let mut tree = tree.clone();
 	tree.map_values(&|value| {
 		let mut value = value.to_string();
 		for palette in Palette::all() {
-			value = value.replace(&palette.token(), theme.hex(palette));
+			value = value.replace(&palette.token(), style.hex(palette));
 		}
 		value
 	});

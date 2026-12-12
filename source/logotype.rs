@@ -2,13 +2,13 @@
 //! stacked, as configured (`logotype` in `config.rs`).
 //!
 //! Generated folders, for every font and casing of the phrase, configured
-//! corner theme (of the icon), color theme and direction:
+//! corner style (of the icon), color style and direction:
 //! - `logotype/<direction>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/
-//!   <corner theme>/<color theme>/<palette>` (the direction is the
+//!   <corner style>/<color style>/<palette>` (the direction is the
 //!   logotype's own item data, so it comes first);
-//! - `…/add/background/[<ratio>/]<corner theme>/<same color
-//!   theme>/<background palette>`, on the configured background corner
-//!   themes and canvases.
+//! - `…/add/background/[<ratio>/]<corner style>/<same color
+//!   style>/<background palette>`, on the configured background corner
+//!   styles and canvases.
 //!
 //! Layout (gap `g`, icon `wi × hi`, phrase `wn × 32`):
 //! - `left-to-right` / `right-to-left`: side by side, `wi + g + wn` wide, as
@@ -19,7 +19,7 @@
 //!
 //! Phrases added to the logotype (`add`; Sharadox: the descriptions) make
 //! `…/<palette>/add/<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/<same
-//! color theme>/<its palette>` (then their own `add/background/…`): the
+//! color style>/<its palette>` (then their own `add/background/…`): the
 //! phrase is scaled to the logotype's width and placed the add gap below it (measured to its middle parts)
 //! (`bottom-to-top`: above it). The logotype goes in a group labeled
 //! `logotype`, then the phrase in a group labeled with it, with its own style
@@ -38,13 +38,13 @@ use crate::compose::{compose, compositions, placed, styled};
 use crate::config::{
 	AddedPhrase, Backgrounds, LogotypeSettings, PhraseSettings,
 };
-use crate::corner::CornerTheme;
+use crate::corner::CornerStyle;
 use crate::font::{LINE_INSET, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
+use crate::style::{ColorStyle, Palette};
 use crate::text::layer_style;
-use crate::theme::{ColorTheme, Palette};
 
 /// The directions a logotype can be laid out in.
 pub const DIRECTIONS: [&str; 4] = [
@@ -214,18 +214,18 @@ fn logotypes(
 	// Every document of one asset: alone, then on its backgrounds (the
 	// logotype's, and those of the added phrase's selections).
 	let mut add_documents = |folder: &[String],
-	                         theme,
+	                         style,
 	                         corner,
 	                         direction: &str,
 	                         extra: &[&Option<Backgrounds>],
 	                         layers: &Layers| {
-		result.extend(documents(folder, theme, layers, &settings.exports));
+		result.extend(documents(folder, style, layers, &settings.exports));
 		let mut placements = Vec::new();
 		for backgrounds in
 			std::iter::once(&settings.backgrounds).chain(extra.iter().copied())
 		{
 			for placement in
-				compositions(backgrounds, Some(corner), theme, Some(direction))
+				compositions(backgrounds, Some(corner), style, Some(direction))
 			{
 				if !placements.contains(&placement) {
 					placements.push(placement);
@@ -241,14 +241,14 @@ fn logotypes(
 				background_corner,
 			);
 			result.extend(documents(
-				&composition_folder(folder, canvas, background_corner, theme),
-				theme,
+				&composition_folder(folder, canvas, background_corner, style),
+				style,
 				&on_background,
 				&settings.exports,
 			));
 		}
 	};
-	for corner in CornerTheme::list(&settings.corner_themes) {
+	for corner in CornerStyle::list(&settings.corner_styles) {
 		let icon_index = corner.artwork(&icon.index);
 		let icon_template = corner.guides(&icon.template);
 		// The icon's own style properties that the phrase's style lacks.
@@ -360,22 +360,22 @@ fn logotypes(
 				template,
 			};
 
-			for theme in ColorTheme::list(&settings.color_themes) {
+			for style in ColorStyle::list(&settings.color_styles) {
 				let mut folder = vec!["logotype".to_string(), name.clone()];
 				// The phrase's own path: item data, text direction, fonts.
 				folder.extend(phrase.item.iter().cloned());
 				folder.push(phrase.direction.clone());
 				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
-					[corner.folder(), theme.folder(), palette.folder()]
+					[corner.folder(), style.folder(), palette.folder()]
 						.map(String::from),
 				);
-				add_documents(&folder, theme, corner, name, &[], &alone);
+				add_documents(&folder, style, corner, name, &[], &alone);
 				for added in phrases.iter().filter(|added| {
 					settings.add.iter().any(|selection| {
 						selection.phrase() == added.settings.name
-					}) && ColorTheme::list(&added.settings.color_themes)
-						.contains(&theme)
+					}) && ColorStyle::list(&added.settings.color_styles)
+						.contains(&style)
 				}) {
 					for added_palette in Palette::list(&added.settings.palettes)
 						.into_iter()
@@ -396,7 +396,7 @@ fn logotypes(
 						folder.push(added.direction.clone());
 						folder.extend(added.fonts.iter().cloned());
 						folder.extend(
-							[theme.folder(), added_palette.folder()]
+							[style.folder(), added_palette.folder()]
 								.map(String::from),
 						);
 						let layers = add(
@@ -424,7 +424,7 @@ fn logotypes(
 							})
 							.collect();
 						add_documents(
-							&folder, theme, corner, name, &extra, &layers,
+							&folder, style, corner, name, &extra, &layers,
 						);
 					}
 				}

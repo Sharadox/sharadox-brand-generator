@@ -3,14 +3,14 @@
 //! (`labeled` on a phrase in `config.rs`). It is drawn as one asset: the
 //! labels have no assets or characters of their own.
 //!
-//! Generated folders, for every configured corner theme (of the chips) and
-//! color theme:
+//! Generated folders, for every configured corner style (of the chips) and
+//! color style:
 //! - `<phrase>/[<item data>/]<text direction>/<typeface>/<weight>/<casing>/
-//!   <color theme>/<palette>/add/<labeled folder>/<corner theme>/<same color
-//!   theme>/<label palette>` (Sharadox: `add/qr-code/…`), like any phrase
+//!   <color style>/<palette>/add/<labeled folder>/<corner style>/<same color
+//!   style>/<label palette>` (Sharadox: `add/qr-code/…`), like any phrase
 //!   added to an asset;
 //! - `…/add/background/…`, on the configured backgrounds (a list per corner
-//!   theme, like the icon).
+//!   style, like the icon).
 //!
 //! Each label marks an extent of the text (`whole`, or `domain`: after the
 //! last `@`) with a dashed line, from the text box's corners (y = 32 below,
@@ -34,10 +34,10 @@
 //! `{whole}` and `{domain}`; Sharadox: `https://{domain}` over "Website",
 //! `mailto:{whole}` under "Email"): a square box styled like a chip
 //! (`qr.display` plus `qr.padding` on each side, outlined, radius per corner
-//! theme), with the code inside it (drawn at `qr.code`, shown at
+//! style), with the code inside it (drawn at `qr.code`, shown at
 //! `qr.display`, in `qr.palette`). The code's dark modules are traced
 //! into outlines (modules touching only at a corner stay apart), and their
-//! outer corners are rounded by the corner theme: a fraction of a module
+//! outer corners are rounded by the corner style: a fraction of a module
 //! (`qr.moduleRadii`; Sharadox: rounded ¼, like radius 1 on a 4-unit square;
 //! circle ½, like radius 2: lone modules become dots). Every code uses the
 //! same QR version (the largest one needed), so the codes match.
@@ -50,13 +50,13 @@
 use crate::background::composition_folder;
 use crate::compose::{compose, compositions};
 use crate::config::LabeledSettings;
-use crate::corner::{CornerTheme, round};
+use crate::corner::{CornerStyle, round};
 use crate::font::{Font, LINE_HEIGHT, LINE_INSET, Layout, Typeface, Weight};
 use crate::input::Input;
 use crate::node::{Node, number, style};
 use crate::skeleton::{Document, Layers, documents};
+use crate::style::{ColorStyle, Palette};
 use crate::text::{guides, layer_style, written};
-use crate::theme::{ColorTheme, Palette};
 use qrcode::{Color, EcLevel, QrCode, Version};
 
 /// The phrase, drawn at one text direction, font and casing.
@@ -131,8 +131,8 @@ enum Content {
 }
 
 /// The QR codes of the labels as assets of their own (`qr.assets`;
-/// Sharadox: `<website|email>/qr-code/<code|box>/<corner theme>/<color
-/// theme>/foreground`), for every labeled corner theme: `code`, the code
+/// Sharadox: `<website|email>/qr-code/<code|box>/<corner style>/<color
+/// style>/foreground`), for every labeled corner style: `code`, the code
 /// alone, `qr.code` square, no quiet zone (the box or the place it is used
 /// gives it); `box`, the code in its box, exactly as in the labels: the box
 /// `qr.code` plus `qr.padding` on each side, and its border's half width
@@ -186,7 +186,7 @@ pub fn codes(
 		let Some(content) = content else { continue };
 		let name = label.text.to_lowercase();
 		for corner_name in settings.radii.keys() {
-			let corner = CornerTheme::named(corner_name);
+			let corner = CornerStyle::named(corner_name);
 			let fraction =
 				qr.module_radii.get(corner_name).copied().unwrap_or(0.0);
 			let box_radius =
@@ -245,27 +245,27 @@ pub fn codes(
 					guide_stroke_width: "0.05".to_string(),
 					template,
 				};
-				for theme in ColorTheme::list(&assets.color_themes) {
+				for style in ColorStyle::list(&assets.color_styles) {
 					let folder: Vec<String> = [
 						&name,
 						assets.folder.as_str(),
 						kind,
 						corner.folder(),
-						theme.folder(),
+						style.folder(),
 						palette.folder(),
 					]
 					.map(String::from)
 					.to_vec();
 					result.extend(documents(
 						&folder,
-						theme,
+						style,
 						&layers,
 						&assets.exports,
 					));
 					for (background_corner, canvas) in compositions(
 						&assets.backgrounds,
 						Some(corner),
-						theme,
+						style,
 						None,
 					) {
 						let on_background = compose(
@@ -280,9 +280,9 @@ pub fn codes(
 								&folder,
 								canvas,
 								background_corner,
-								theme,
+								style,
 							),
-							theme,
+							style,
 							&on_background,
 							&assets.exports,
 						));
@@ -566,7 +566,7 @@ pub fn generate(
 	let palette = Palette::named(&settings.palette);
 	let mut result = Vec::new();
 	for (corner_name, &radius) in &settings.radii {
-		let corner = CornerTheme::named(corner_name);
+		let corner = CornerStyle::named(corner_name);
 		for &phrase_palette in &phrase.palettes {
 			let phrase_style =
 				layer_style(phrase.typeface, phrase.weight, phrase_palette);
@@ -772,34 +772,34 @@ pub fn generate(
 				guide_stroke_width: "0.05".to_string(),
 				template,
 			};
-			for theme in ColorTheme::list(&settings.color_themes) {
+			for style in ColorStyle::list(&settings.color_styles) {
 				// The phrase's own path, then the labels added to it, with
-				// their own axes (corner theme, color theme, palette).
+				// their own axes (corner style, color style, palette).
 				let mut folder = phrase.item.to_vec();
 				folder.push(phrase.direction.to_string());
 				folder.extend(phrase.fonts.iter().cloned());
 				folder.extend(
 					[
-						theme.folder(),
+						style.folder(),
 						phrase_palette.folder(),
 						"add",
 						&settings.folder,
 						corner.folder(),
-						theme.folder(),
+						style.folder(),
 						palette.folder(),
 					]
 					.map(String::from),
 				);
 				result.extend(documents(
 					&folder,
-					theme,
+					style,
 					&layers,
 					&settings.exports,
 				));
 				for (background_corner, canvas) in compositions(
 					&settings.backgrounds,
 					Some(corner),
-					theme,
+					style,
 					None,
 				) {
 					let on_background = compose(
@@ -814,9 +814,9 @@ pub fn generate(
 							&folder,
 							canvas,
 							background_corner,
-							theme,
+							style,
 						),
-						theme,
+						style,
 						&on_background,
 						&settings.exports,
 					));

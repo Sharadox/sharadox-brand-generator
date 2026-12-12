@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "remoteCache": { "signature": true },
+  "tasks": {
+    "format:check": {},
+    "lint": {},
+    "test:unit": {}
+  }
+}

@@ -1,8 +1,8 @@
-//! Corner themes, as configured (Sharadox: `square` radius 0, `rounded` 1,
+//! Corner styles, as configured (Sharadox: `square` radius 0, `rounded` 1,
 //! `circle` 2).
 //!
-//! The input is drawn in the sharp corner theme (radius 0). Another corner
-//! theme rounds:
+//! The input is drawn in the sharp corner style (radius 0). Another corner
+//! style rounds:
 //! - every **external** corner of the artwork paths (a corner whose inside is
 //!   filled); internal corners (holes, notches) stay sharp. Each corner becomes
 //!   an arc tangent to both edges (input arcs are kept; a corner next to one
@@ -14,49 +14,49 @@
 use crate::config;
 use crate::node::{Node, number};
 
-/// A configured corner theme (its position in `cornerThemes`).
+/// A configured corner style (its position in `cornerStyles`).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CornerTheme(usize);
+pub struct CornerStyle(usize);
 
-impl CornerTheme {
-	pub fn named(name: &str) -> CornerTheme {
-		CornerTheme(
+impl CornerStyle {
+	pub fn named(name: &str) -> CornerStyle {
+		CornerStyle(
 			config::get()
-				.corner_themes
+				.corner_styles
 				.iter()
 				.position(|corner| corner.name == name)
-				.unwrap_or_else(|| panic!("unknown corner theme `{name}`")),
+				.unwrap_or_else(|| panic!("unknown corner style `{name}`")),
 		)
 	}
 
-	pub fn list(names: &[String]) -> Vec<CornerTheme> {
-		names.iter().map(|name| CornerTheme::named(name)).collect()
+	pub fn list(names: &[String]) -> Vec<CornerStyle> {
+		names.iter().map(|name| CornerStyle::named(name)).collect()
 	}
 
-	/// The sharp corner theme (radius 0): inputs are drawn in it.
-	pub fn sharp() -> CornerTheme {
-		CornerTheme(
+	/// The sharp corner style (radius 0): inputs are drawn in it.
+	pub fn sharp() -> CornerStyle {
+		CornerStyle(
 			config::get()
-				.corner_themes
+				.corner_styles
 				.iter()
 				.position(|corner| corner.radius == 0.0)
-				.expect("no corner theme has radius 0"),
+				.expect("no corner style has radius 0"),
 		)
 	}
 
 	pub fn folder(self) -> &'static str {
-		&config::get().corner_themes[self.0].name
+		&config::get().corner_styles[self.0].name
 	}
 
 	pub fn radius(self) -> f64 {
-		config::get().corner_themes[self.0].radius
+		config::get().corner_styles[self.0].radius
 	}
 
 	fn is_sharp(self) -> bool {
 		self.radius() == 0.0
 	}
 
-	/// The artwork (`index` layer children) in this corner theme.
+	/// The artwork (`index` layer children) in this corner style.
 	pub fn artwork(self, nodes: &[Node]) -> Vec<Node> {
 		if self.is_sharp() {
 			return nodes.to_vec();
@@ -76,7 +76,7 @@ impl CornerTheme {
 			.collect()
 	}
 
-	/// The guides (`template` children) in this corner theme.
+	/// The guides (`template` children) in this corner style.
 	pub fn guides(self, nodes: &[Node]) -> Vec<Node> {
 		self.shapes(nodes, self.radius())
 	}
@@ -333,7 +333,7 @@ struct Corner {
 }
 
 /// Rounds every external corner of a path of `M x y L x y A … Z` subpaths
-/// (filled even-odd) by `radius` (see [`CornerTheme::artwork`]).
+/// (filled even-odd) by `radius` (see [`CornerStyle::artwork`]).
 pub fn round(d: &str, radius: f64) -> String {
 	if radius == 0.0 {
 		return d.to_string();

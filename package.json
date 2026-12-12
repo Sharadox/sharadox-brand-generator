@@ -1,0 +1,28 @@
+{
+  "name": "@sharadox/sharadox-brand-generator",
+  "version": "0.1.0",
+  "description": "Generates a brand's asset library (icon, logotype, name, descriptions, QR codes, backgrounds, print cards) from hand-drawn Inkscape sources.",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "format": "prettier --write . && cargo fmt",
+    "format:check": "prettier --check . && cargo fmt --check",
+    "lint": "cargo clippy --release --all-targets -- -D warnings",
+    "test:unit": "cargo test --release",
+    "verify": "turbo run format:check lint test:unit"
+  },
+  "devDependencies": {
+    "@sharadox/prettier-configuration-web-library": "^0.1.2",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sharadox/sharadox-brand-generator.git"
+  },
+  "homepage": "https://github.com/Sharadox/sharadox-brand-generator#readme"
+}

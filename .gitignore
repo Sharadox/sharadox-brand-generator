@@ -1,5 +1,8 @@
-# Agent-only files (credentials and notes); never committed.
-artificial-intelligence/
+node_modules/
+.turbo/
 
 # Rust build output.
 target/
+
+# Local agent adapters (CLAUDE.md pointing at AGENTS.md); never committed.
+CLAUDE.md

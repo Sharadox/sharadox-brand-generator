@@ -22,37 +22,27 @@ fn run(command: &mut Command) {
 	}
 }
 
-/// The Prettier bundled with the VS Code extension (`PRETTIER` overrides it).
-fn prettier_location() -> PathBuf {
-	if let Ok(location) = std::env::var("PRETTIER") {
-		return PathBuf::from(location);
+/// The brand repository's own Prettier
+/// (`node_modules/prettier/bin/prettier.cjs`, installed with `pnpm install`),
+/// so the generated files match the brand's `format:check`; `PRETTIER`
+/// (`overridden`) points at another one.
+fn prettier_location(overridden: Option<String>, repository: &Path) -> PathBuf {
+	match overridden {
+		Some(location) => PathBuf::from(location),
+		None => repository.join("node_modules/prettier/bin/prettier.cjs"),
 	}
-	let extensions =
-		PathBuf::from(std::env::var("HOME").expect("HOME is not set"))
-			.join(".vscode/extensions");
-	let mut found: Vec<PathBuf> = std::fs::read_dir(&extensions)
-		.expect("cannot read ~/.vscode/extensions")
-		.filter_map(|entry| entry.ok().map(|entry| entry.path()))
-		.filter(|path| {
-			path.file_name()
-				.and_then(|name| name.to_str())
-				.is_some_and(|name| name.starts_with("esbenp.prettier-vscode-"))
-		})
-		.map(|path| path.join("node_modules/prettier/bin/prettier.cjs"))
-		.filter(|path| path.exists())
-		.collect();
-	found.sort();
-	found
-		.pop()
-		.expect("Prettier not found; set PRETTIER to prettier.cjs")
 }
 
-/// Formats every SVG under the given folders with the repo's `.prettierrc.json`.
+/// Formats every SVG under the given folders with the brand repository's
+/// Prettier configuration (`prettier.config.mjs`).
 pub fn prettier(repository: &Path, folders: &[PathBuf]) {
 	let mut command = Command::new("node");
 	command
 		.current_dir(repository)
-		.arg(prettier_location())
+		.arg(prettier_location(
+			std::env::var("PRETTIER").ok(),
+			repository,
+		))
 		.arg("--write")
 		// Folders without SVGs (`text/separator`) are fine.
 		.arg("--no-error-on-unmatched-pattern")
@@ -155,5 +145,29 @@ fn export(job: &Job) {
 			magick.arg(format!("{side}x{side}.png"));
 		}
 		run(magick.arg("favicon.ico"));
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn prettier_is_the_brand_repository_s_own() {
+		assert_eq!(
+			prettier_location(None, Path::new("/brand")),
+			PathBuf::from("/brand/node_modules/prettier/bin/prettier.cjs")
+		);
+	}
+
+	#[test]
+	fn prettier_can_be_overridden() {
+		assert_eq!(
+			prettier_location(
+				Some("/elsewhere/prettier.cjs".into()),
+				Path::new("/brand")
+			),
+			PathBuf::from("/elsewhere/prettier.cjs")
+		);
 	}
 }
