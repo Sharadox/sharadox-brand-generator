@@ -667,3 +667,96 @@ verbatim copies.
   `source/generator/input/index.json` in the brand repository, run with
   `--no-image`, inspect, then remove it and restore with `git checkout` and
   `git clean`.
+
+## Playbook (how-to and gotchas, moved from the local agent memory, 2026-12-12)
+
+The user develops only on the VPS from 2026-12-12; this section carries what
+the local agent learned. Paths like `~/source/<repo>` are the local layout:
+use the VPS's own projects folder.
+
+### Adding or changing an asset
+
+1. Ask the user all open questions first, in one numbered list with a
+   proposed default for each (the user answers in batches, "1. ok 2. …").
+   Don't over-explain with numbers.
+2. Branch `<task>.development` from `development` in each repo you touch (a
+   generator change and a brand change are two commits in two repos).
+3. Brand choices go in `input/default/index.json` (Sharadox) or the brand's
+   `source/generator/input/index.json`, never in Rust, when config can do it.
+4. Iterate with `-- --no-image`, then a full run. Run the generator with its
+   output to a file (`> run.log 2>&1`), never piped into a filter that can
+   exit early: a SIGPIPE killed a run mid-export once (rerun to recover).
+5. Verify: `cargo fmt`, `cargo clippy --release -- -D warnings`, Prettier
+   `--check` **without a pipe** before committing (`… | tail -1 && git commit`
+   does not stop on failure), `prettier --write` after every doc edit; rerun
+   on every brand and expect `git status` clean except the intended change;
+   look at a preview.
+6. Commit, merge (see "Merging"), regenerate, report.
+
+### Previews
+
+- `index.svg`: `rsvg-convert -w 900 -b black <file> -o out.png` (Inkscape
+  and ImageMagick render it blank: they can't read `rgb(r g b)`).
+- `inkscape.svg`: `inkscape <file> --export-type=png --export-filename=out.png --export-width=1200 --export-background=black`.
+- PDFs: `pdftoppm -r 300 -png -singlefile <pdf> out`; `pdfinfo -box` (PDF
+  1.3, TrimBox inside the bleed, PDF/X subtitle); grep the content for color
+  operators (only `k`/`K`; values like `0 0 0 1 k`).
+- Parallel `inkscape` runs crash with `Gio::DBus::Error`: export.rs gives
+  each a unique `--app-id-tag` and retries.
+
+### Image cache
+
+- A run moves the old generated folders to the cache
+  (`~/.cache/sharadox-brand-generator/image-cache/<brand folder>`) and reuses
+  PNGs whose `inkscape.svg` is unchanged, so only new or changed assets are
+  exported.
+- A `--no-image` run deletes the PNGs. Before the next full run, restore the
+  unchanged ones from git so the cache can reuse them.
+- A crashed run leaves the cache holding the old output; the next run keeps
+  it. Don't delete it by hand.
+
+### Merging (GitHub)
+
+- Direct pushes to `index`/`development` are rejected by the org ruleset;
+  never merge locally into them. Flow: push the task branch → pull request
+  into `development`, squash, after the checks pass → delete the task branch
+  on GitHub and locally → `git fetch --prune`, fast-forward `development` →
+  when the user says so, pull request `development` → `index` (merge commit,
+  title "Merged development into index.") → fast-forward local `index`.
+- The local helpers (gitignored `artificial-intelligence/tool/` of each brand
+  repo; recreate them on the VPS, never commit them or the token):
+  - `git-askpass.sh`: GIT_ASKPASS that answers `x-access-token` and the
+    token from the newest `artificial-intelligence/credential/*.md`
+    (`Token: …` line);
+  - `github.sh <METHOD> <path> [json]`: `curl` to
+    `api.github.com/repos/Sharadox/$REPO<path>`, `REPO` limited to an
+    allow-list of these repos;
+  - `pr-merge.sh <head> <base> <squash|merge> <title> <body>`: opens the
+    pull request (body ends with the Claude Code line), then retries
+    `PUT /pulls/<n>/merge` every 20 s for 10 minutes until the checks pass;
+    stops on failing checks, conflicts or an empty PR number.
+- The first merge try often says the checks are in progress; that's normal.
+- If a run fails midway, list the pull requests first
+  (`GET /pulls?state=all&per_page=4`) and merge an open one with a single
+  `PUT`; rerunning `pr-merge.sh` would open a duplicate.
+- Two task branches at once: check conflicts with `git merge-tree
+--write-tree --name-only A B`; merge the first, rebase the second on the
+  new `development`, regenerate, `push --force-with-lease`, then merge.
+- Token permissions needed: Contents, Pull requests and Workflows read/write,
+  Actions read, on the three repos (sharadox-brand, sharadox-brand-generator,
+  micael-pires-brand).
+
+### Print colors
+
+- CMYK values are what Illustrator's automatic conversion gives (user rule,
+  2026-12-11): Pillow `ImageCms.buildTransform(sRGB, FOGRA39, "RGB", "CMYK",
+RELATIVE_COLORIMETRIC, flags=BLACKPOINTCOMPENSATION)`, rounded to whole
+  percentages, with the profile `Coated_Fogra39L_VIGC_300.icc` from color.org
+  (X-Rite copyright: never commit it; download it when needed).
+- Exception (user rule, 2026-12-12): the `white` color theme's foreground
+  and brand are pure black K100, so small text and QR codes on light cards
+  stay crisp (no misregistration fringes). Rich black stays for the black
+  card's large background. Possible follow-up offered, not decided: the
+  white theme's gray (C37 M31 Y29 K59) as black ink only.
+- Per-asset checks such as the safe area belong in `compose`, not in
+  `transform` (`background::place` also uses `canvas.transform`).
