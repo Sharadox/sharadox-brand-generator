@@ -211,7 +211,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   outside the cards: `<website|email>/qr-code/<code|box>/<square|rounded|circle>/<black|white>/foreground`;
   `code` = the code alone, at its drawing size (`qr.code` = 32×32, the icon's
   view box; user rule, 2026-12-12), no quiet zone; `box` = the code in its box,
-  with the labels' padding, border and radii (41×41: the 40 box and half its
+  with the labels' padding, border and radii (49×49: the 48 box and half its
   1px border); PNG;
   backgrounds like the icon (`square`), `padded`, `1x1`, `16x9`, `9x16`. The
   dashed lines have no assets of their own.
@@ -225,7 +225,7 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   FOGRA39): front = the `left-to-right` logotype + the middleground uppercase
   description (both languages, all 3 icon corners), back = the QR-code email
   (all 3 corners); `black` and `white`; square background only; both 60 mm
-  wide, so the QR codes (error correction L: 25×25 modules, drawn at 32 and shown at `qr.display` = 40 in a 48 box, padding 4; user rules, 2026-12-11/12: change the size on the card with `display`, never the drawing size) are 10 mm with 0.4 mm modules. Each side is its own `index.pdf`. Print colors are what
+  wide, so the QR codes (error correction L: 25×25 modules, drawn at 32 and shown at `qr.display` = 32 in a 48 box, padding 8; user rules, 2026-12-11/12: change the size on the card with `display`, never the drawing size) are 8 mm with 0.32 mm modules, boxes 12 mm. Each side is its own `index.pdf`. Print colors are what
   Illustrator's automatic conversion gives (user rule, 2026-12-11: design in
   RGB, convert like Illustrator): sRGB → FOGRA39 (`Coated_Fogra39L_VIGC_300`),
   relative colorimetric with black point compensation, whole percentages.
