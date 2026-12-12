@@ -407,8 +407,12 @@ pub struct LabelSettings {
 pub struct QrSettings {
 	/// The palette of the code (its dark modules).
 	pub palette: String,
-	/// The side of the code.
+	/// The side the code is drawn at (its view box; Sharadox: 32, the icon's).
 	pub code: f64,
+	/// The side the code is shown at in labeled layouts: drawn at `code`,
+	/// then scaled, like the chip text; the padding and the box border keep
+	/// their size.
+	pub display: f64,
 	/// The space between the code and its box (the box's side is the code
 	/// plus twice this).
 	pub padding: f64,
@@ -427,9 +431,14 @@ pub struct QrSettings {
 }
 
 impl QrSettings {
-	/// The side of the box.
+	/// The side of the box of the code on its own.
 	pub fn size(&self) -> f64 {
 		self.code + 2.0 * self.padding
+	}
+
+	/// The side of the box in labeled layouts.
+	pub fn display_size(&self) -> f64 {
+		self.display + 2.0 * self.padding
 	}
 }
 
