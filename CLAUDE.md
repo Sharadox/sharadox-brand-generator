@@ -228,8 +228,9 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   RGB, convert like Illustrator): sRGB → FOGRA39 (`Coated_Fogra39L_VIGC_300`),
   relative colorimetric with black point compensation, whole percentages.
   `black`: background C72 M62 Y52 K100 (rich black), foreground/brand 0,
-  middleground C31 M24 Y24 K20; `white`: foreground/brand C72 M62 Y52 K100,
-  middleground C37 M31 Y29 K59. The profile is X-Rite's, so it is not in the
+  middleground C31 M24 Y24 K20; `white`: foreground/brand K100 (pure black:
+  small text and thin shapes on a light background stay crisp; user rule,
+  2026-12-12), middleground C37 M31 Y29 K59. The profile is X-Rite's, so it is not in the
   repo; recompute with Pillow ImageCms when a palette changes. On the card the
   15% lines and QR boxes become `middleground` (print has no transparency).
 

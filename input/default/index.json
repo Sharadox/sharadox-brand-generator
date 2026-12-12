@@ -29,8 +29,8 @@
 			},
 			"cmyk": {
 				"background": [0, 0, 0, 0],
-				"foreground": [72, 62, 52, 100],
-				"brand": [72, 62, 52, 100],
+				"foreground": [0, 0, 0, 100],
+				"brand": [0, 0, 0, 100],
 				"middleground": [37, 31, 29, 59]
 			}
 		},
