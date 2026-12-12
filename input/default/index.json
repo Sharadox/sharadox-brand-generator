@@ -195,7 +195,8 @@
 				},
 				"qr": {
 					"palette": "foreground",
-					"code": 40,
+					"code": 32,
+					"display": 40,
 					"padding": 4,
 					"errorCorrection": "L",
 					"boxRadii": { "square": 0, "rounded": 1.5, "circle": 3 },

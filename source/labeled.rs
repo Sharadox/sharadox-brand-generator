@@ -33,8 +33,9 @@
 //! A label can be a QR code instead of text (`qr`, a template with
 //! `{whole}` and `{domain}`; Sharadox: `https://{domain}` over "Website",
 //! `mailto:{whole}` under "Email"): a square box styled like a chip
-//! (`qr.code` plus `qr.padding` on each side, outlined, radius per corner
-//! theme), with the code inside it (`qr.code` square, in `qr.palette`). The code's dark modules are traced
+//! (`qr.display` plus `qr.padding` on each side, outlined, radius per corner
+//! theme), with the code inside it (drawn at `qr.code`, shown at
+//! `qr.display`, in `qr.palette`). The code's dark modules are traced
 //! into outlines (modules touching only at a corner stay apart), and their
 //! outer corners are rounded by the corner theme: a fraction of a module
 //! (`qr.moduleRadii`; Sharadox: rounded ¼, like radius 1 on a 4-unit square;
@@ -442,7 +443,7 @@ pub fn generate(
 			// a QR label is a square box instead.
 			let scale = settings.scale;
 			let (width, chip_height) = match (content, qr_settings) {
-				(Some(_), Some(qr)) => (qr.size(), qr.size()),
+				(Some(_), Some(qr)) => (qr.display_size(), qr.display_size()),
 				_ => (
 					layout.width * scale + 2.0 * settings.padding,
 					LINE_HEIGHT * scale,
@@ -509,8 +510,11 @@ pub fn generate(
 						content,
 						version.expect("a QR version"),
 						level,
-						settings.code,
-						(middle - settings.code / 2.0, top + settings.padding),
+						settings.display,
+						(
+							middle - settings.display / 2.0,
+							top + settings.padding,
+						),
 					);
 					Content::Qr { outlines, module }
 				}
@@ -738,8 +742,8 @@ pub fn generate(
 									Node::new("rect")
 										.attribute("x", number(x + inset + dx))
 										.attribute("y", number(y + inset + dy))
-										.attribute("width", number(qr.code))
-										.attribute("height", number(qr.code))
+										.attribute("width", number(qr.display))
+										.attribute("height", number(qr.display))
 										.attribute("rx", "0")
 										.attribute("ry", "0")
 										.attribute("inkscape:label", "code"),
