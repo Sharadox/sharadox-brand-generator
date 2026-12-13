@@ -686,6 +686,18 @@ impl Configuration {
 		known("color style", styles.clone(), &self.background.color_styles);
 		known("canvas", canvases.clone(), &self.background.canvases);
 		for phrase in &self.phrases {
+			assert!(
+				phrase.name.split('/').all(|folder| {
+					!folder.is_empty()
+						&& folder.chars().all(|character| {
+							character.is_ascii_lowercase()
+								|| character.is_ascii_digit()
+								|| character == '-'
+						})
+				}),
+				"a phrase name is kebab-case folders: `{}`",
+				phrase.name
+			);
 			known(
 				"text direction",
 				crate::text::DIRECTIONS.to_vec(),
@@ -869,5 +881,36 @@ mod tests {
 			canvas.directions(),
 			Some(&["left-to-right".to_string()][..])
 		);
+	}
+
+	#[test]
+	fn sharadox_design_has_its_name_drawn_like_the_sharadox_name() {
+		let configuration = configuration("{}").unwrap();
+		let find = |name: &str| {
+			configuration
+				.phrases
+				.iter()
+				.find(|phrase| phrase.name == name)
+				.unwrap_or_else(|| panic!("no phrase {name}"))
+		};
+		let (name, product) = (find("name"), find("design/name"));
+		assert_eq!(product.directions, name.directions);
+		assert_eq!(product.typefaces, name.typefaces);
+		assert_eq!(product.weights, name.weights);
+		assert_eq!(product.casings, name.casings);
+		assert_eq!(product.color_styles, name.color_styles);
+		assert_eq!(product.palettes, name.palettes);
+	}
+
+	#[test]
+	#[should_panic(expected = "a phrase name is kebab-case folders")]
+	fn a_phrase_name_is_kebab_case_folders() {
+		configuration(
+			r#"{ "phrases": [{ "name": "design//name", "directions": ["left-to-right"],
+				"typefaces": ["sans-serif"], "weights": ["emphasis"], "casings": ["emphasis"],
+				"colorStyles": ["black"], "palettes": ["brand"], "exports": { "png": false } }] }"#,
+		)
+		.unwrap()
+		.check();
 	}
 }

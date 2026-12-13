@@ -170,6 +170,7 @@ run. Inputs are the `add/template` version (artwork and guides visible).
 | icon           | `icon/square/<black\|white>/brand/add/template/inkscape.svg`            | no icon                                            |
 | background     | `background/square/<black\|white>/background/add/template/inkscape.svg` | the default (padded canvas filled with background) |
 | name           | `name/index.txt` (`Sharadox`)                                           | no name                                            |
+| product name   | `<product>/name/index.txt` (`design/name`: `Design`)                    | no product name                                    |
 | descriptions   | `description/<language>/index.txt`, one folder per language             | no description                                     |
 | email address  | `email/address/index.txt`                                               | no email address                                   |
 | text separator | `text/separator/index/index.txt`                                        | the configured `separator` (`·`)                   |
@@ -182,6 +183,11 @@ run. Inputs are the `add/template` version (artwork and guides visible).
   output** (`source/name/index.txt`, `source/description/english/index.txt`).
 - A phrase is any configured `phrases` entry: `input/<name>/index.txt`, or one
   `input/<name>/<item data>/index.txt` per item data folder (language).
+- A phrase name may start with folders, kebab-case and separated by `/`: a
+  product's phrase is `<product>/<phrase>` (`design/name`, the name of
+  Sharadox Design), read from `input/design/name/index.txt` and written to
+  `source/design/name/…`, the path grammar after the product unchanged. The
+  configuration check refuses any other name.
 - The Geist fonts are needed too, outside the repo (see Configuration).
 
 ### Configuration
@@ -239,6 +245,9 @@ Sharadox's current choices (user rules, 2026-12-08), all in
   16x9, 9x16; PNG.
 - Name: `sans-serif`, `emphasis` weight, `emphasis` casing (`Sharadox`),
   `black`, `white`, `brand`; every canvas.
+- Product name (owner's decision, 2026-12-13): `design/name` (`Design`, for
+  Sharadox Design, a Sharadox (free) Product), exactly the name's variants, so
+  it is drawn like the logotype's name (typeface, weight, height, baseline).
 - Description, two variant sets: `sans-serif`, `text` weight, `uppercase`,
   `black`, `white`; `middleground` with no backgrounds (the logotype's), and
   `foreground` on every canvas.
