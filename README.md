@@ -1,5 +1,7 @@
 # Sharadox Brand Generator
 
+> **Moved.** This generator was replaced by [brand-generator-web-library](https://github.com/Sharadox/brand-generator-web-library) (2026-12-13), its TypeScript port, byte-identical on every Sharadox and Micael Pires file, published on npm as `@sharadox/brand-generator-web-library`; brands are now `<brand>-brand-web-library` repositories (`sharadox-brand-web-library`, `micael-pires-brand-web-library`). Its `AGENTS.md` carries this guide's specification forward. Work there; this repository is kept as it was until the owner archives it.
+
 Generates a brand's asset library (icon, background, name, descriptions, email address, QR codes, logotype, characters and print cards) from hand-drawn Inkscape sources: every variant in its own folder, as an Inkscape SVG (`inkscape.svg`), a production SVG (`index.svg`), PNGs, favicons and PDF/X-1a print files. Its default configuration is Sharadox's ([Sharadox Brand](https://github.com/Sharadox/sharadox-brand)); any brand can configure its own colors, color styles, corner styles, typefaces, weights, canvases, variants and exports ([Micael Pires Brand](https://github.com/Sharadox/micael-pires-brand) is another).
 
 ## Use
