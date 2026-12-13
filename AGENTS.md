@@ -1,5 +1,7 @@
 # sharadox-brand-generator: agent guide
 
+> **Moved.** This generator was replaced by [brand-generator-web-library](https://github.com/Sharadox/brand-generator-web-library) (2026-12-13), its TypeScript port, byte-identical on every Sharadox and Micael Pires file, published on npm as `@sharadox/brand-generator-web-library`; brands are now `<brand>-brand-web-library` repositories (`sharadox-brand-web-library`, `micael-pires-brand-web-library`). Its `AGENTS.md` carries this guide's specification forward. Work there; this repository is kept as it was until the owner archives it.
+
 The guide for any agent (or person) working in this repository. It is vendor-neutral: an agent product that looks for
 another file name gets a local, uncommitted adapter pointing here (for Claude Code, a git-ignored `CLAUDE.md`
 containing `@AGENTS.md`).
