@@ -116,6 +116,25 @@
       }
     },
     {
+      "name": "design/name",
+      "directions": ["left-to-right"],
+      "typefaces": ["sans-serif"],
+      "weights": ["emphasis"],
+      "casings": ["emphasis"],
+      "colorStyles": ["black", "white"],
+      "palettes": ["brand"],
+      "exports": { "png": true },
+      "backgrounds": {
+        "cornerStyles": ["square"],
+        "canvases": {
+          "padded": ["black", "white"],
+          "1x1": ["black", "white"],
+          "16x9": ["black", "white"],
+          "9x16": ["black", "white"]
+        }
+      }
+    },
+    {
       "name": "description",
       "directions": ["left-to-right"],
       "typefaces": ["sans-serif"],

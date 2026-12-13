@@ -3,7 +3,8 @@
 //! Generated folders:
 //! - phrases, as configured (`phrases` in `config.rs`), read from
 //!   `input/<phrase>/index.txt` or `input/<phrase>/<item data>/index.txt`
-//!   (one per language): `<phrase>/[<item data>/]<text direction>/<typeface>/
+//!   (one per language; a product's phrase is named `<product>/<phrase>`,
+//!   like `design/name`): `<phrase>/[<item data>/]<text direction>/<typeface>/
 //!   <weight>/<casing>/<color style>/<palette>`, plus their configured compositions
 //!   (`add/background/…`). The input `index.txt` is copied to the output.
 //!   Sharadox: the name (`sans-serif`, `emphasis` weight and casing, `brand`,
@@ -438,6 +439,14 @@ pub struct Phrase {
 	pub settings: &'static PhraseSettings,
 }
 
+/// The folders a phrase is written in: its name, split at `/`. A product's
+/// phrase is named after the product first (`design/name`: the name of
+/// Sharadox Design, read from `input/design/name/index.txt` and written to
+/// `design/name/…`), so the path grammar after the product is the brand's own.
+pub fn phrase_folder(name: &str) -> Vec<String> {
+	name.split('/').map(String::from).collect()
+}
+
 /// Every configured phrase with an input: `input/<name>/index.txt`, or one
 /// per item data folder, `input/<name>/<item data>/index.txt` (e.g. one per
 /// language). A phrase without input is not generated.
@@ -452,7 +461,7 @@ pub fn phrases(inputs: &Path) -> Vec<Phrase> {
 		};
 		if folder.join("index.txt").exists() {
 			result.push(Phrase {
-				folder: vec![settings.name.clone()],
+				folder: phrase_folder(&settings.name),
 				value: read(&folder.join("index.txt")),
 				settings,
 			});
@@ -470,7 +479,8 @@ pub fn phrases(inputs: &Path) -> Vec<Phrase> {
 		items.sort();
 		for item in items {
 			result.push(Phrase {
-				folder: vec![settings.name.clone(), item.clone()],
+				folder: [phrase_folder(&settings.name), vec![item.clone()]]
+					.concat(),
 				value: read(&folder.join(&item).join("index.txt")),
 				settings,
 			});
@@ -733,4 +743,15 @@ pub fn generate(
 	}
 	folders.extend(character_folders);
 	Output { documents, folders }
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_product_phrase_is_written_in_the_product_folder() {
+		assert_eq!(phrase_folder("name"), ["name"]);
+		assert_eq!(phrase_folder("design/name"), ["design", "name"]);
+	}
 }

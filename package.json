@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/sharadox-brand-generator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Generates a brand's asset library (icon, logotype, name, descriptions, QR codes, backgrounds, print cards) from hand-drawn Inkscape sources.",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
